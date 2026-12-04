@@ -139,8 +139,16 @@ namespace PCCenter
         {
             try
             {
+                // Each physical disk with the drive letters (and labels) that live on it.
+                const string script =
+                    "Get-PhysicalDisk | Where-Object { $_.Size -gt 1GB -and $_.BusType -ne 'File Backed Virtual' } | ForEach-Object {" +
+                    " $parts = @(Get-Partition -DiskNumber $_.DeviceId -ErrorAction SilentlyContinue | Where-Object DriveLetter);" +
+                    " $dr = ($parts | ForEach-Object { $l = (Get-Volume -DriveLetter $_.DriveLetter -ErrorAction SilentlyContinue).FileSystemLabel;" +
+                    " if ($l) { $_.DriveLetter + ': ' + $l } else { $_.DriveLetter + ':' } }) -join ', ';" +
+                    " if (-not $dr) { $dr = '-' };" +
+                    " '{0} | {1} {2} | {3} GB | {4} | {5}' -f $dr, $_.BusType, $_.MediaType, [int]($_.Size/1GB), $_.HealthStatus, $_.FriendlyName }";
                 var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-                    "-NoProfile -ExecutionPolicy Bypass -Command \"Get-PhysicalDisk | Where-Object { $_.Size -gt 0 } | ForEach-Object { '{0} | {1} {2} | {3} GB | {4}' -f $_.FriendlyName, $_.BusType, $_.MediaType, [int]($_.Size/1GB), $_.HealthStatus }\"")
+                    "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)))
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
                 using (var p = Process.Start(psi))
                 {

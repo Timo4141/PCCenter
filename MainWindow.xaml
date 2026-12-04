@@ -1,14 +1,12 @@
 <Window x:Class="PCCenter.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PC Center" Height="780" Width="820" MinHeight="660" MinWidth="740"
+        Title="PC Center" Height="860" Width="880" MinHeight="560" MinWidth="760"
         Background="{StaticResource Bg}" FlowDirection="RightToLeft"
         WindowStartupLocation="CenterScreen"
         Icon="Assets/app.ico">
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
@@ -26,8 +24,9 @@
             </DockPanel>
         </Border>
 
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel>
         <!-- Live meters -->
-        <UniformGrid Grid.Row="1" Columns="4" Margin="14,14,14,6">
+        <UniformGrid Columns="4" Margin="14,14,14,6">
             <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14">
                 <StackPanel>
                     <TextBlock Text="מעבד" Foreground="{StaticResource Dim}"/>
@@ -60,8 +59,45 @@
             </Border>
         </UniformGrid>
 
+        <!-- GPU -->
+        <TextBlock x:Name="GpuTitle" Text="כרטיס מסך" Foreground="{StaticResource Dim}" Margin="22,6,18,0" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+        <UniformGrid Columns="4" Margin="14,4,14,6">
+            <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="עומס GPU" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="GpuText" FontSize="28" FontWeight="SemiBold" Text="--" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                    <ProgressBar x:Name="GpuBar" Style="{StaticResource Meter}" Foreground="#4CC38A" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="GpuClock" FlowDirection="LeftToRight" HorizontalAlignment="Right" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="טמפרטורה" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="GpuTemp" FontSize="28" FontWeight="SemiBold" Text="--" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                    <ProgressBar x:Name="GpuTempBar" Style="{StaticResource Meter}" Foreground="#E7B24C" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="GpuFan" FlowDirection="RightToLeft" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="צריכת חשמל" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="GpuPower" FontSize="28" FontWeight="SemiBold" Text="--" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                    <ProgressBar x:Name="GpuPowerBar" Style="{StaticResource Meter}" Foreground="#E55B5B" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="GpuPowerSub" FlowDirection="RightToLeft" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="זיכרון GPU" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="GpuMem" FontSize="28" FontWeight="SemiBold" Text="--" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                    <ProgressBar x:Name="GpuMemBar" Style="{StaticResource Meter}" Foreground="#B58CF0" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="GpuMemSub" FlowDirection="LeftToRight" HorizontalAlignment="Right" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
         <!-- Modes -->
-        <Border Grid.Row="2" Background="{StaticResource Card}" CornerRadius="10" Margin="18,8,18,6" Padding="14">
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,8,18,6" Padding="14">
             <StackPanel>
                 <DockPanel Margin="0,0,0,10">
                     <TextBlock Text="מצב מחשב" FontSize="15" FontWeight="SemiBold"/>
@@ -94,8 +130,63 @@
             </StackPanel>
         </Border>
 
+        <!-- Disks (auto-detected) -->
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="דיסקים (מזוהים אוטומטית)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <ItemsControl x:Name="DiskList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,5">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="170"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                <ProgressBar Grid.Column="1" Value="{Binding Percent}" Foreground="{Binding Color}" Style="{StaticResource Meter}" Margin="10,0"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Sub}" Foreground="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="דיסקים פיזיים" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,10,0,4"/>
+                <TextBlock x:Name="PhysDisks" FontSize="12" LineHeight="19" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Network (auto-detected) -->
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <TextBlock Text="רשת (כרטיסי רשת פעילים)" FontSize="15" FontWeight="SemiBold"/>
+                    <Button x:Name="BtnPing" DockPanel.Dock="Left" Content="בדיקת חיבור מהירה" Padding="12,3" Click="OnPing"/>
+                </DockPanel>
+                <ItemsControl x:Name="NetList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,5">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="120"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Dim}" FontSize="11.5" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding Down}" FlowDirection="LeftToRight" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#4CC38A"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Up}" FlowDirection="LeftToRight" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#5AA9F0"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="PingResult" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+            </StackPanel>
+        </Border>
+
         <!-- Top processes -->
-        <Border Grid.Row="3" Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="התוכנות שצורכות הכי הרבה" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,4">
@@ -127,8 +218,11 @@
             </DockPanel>
         </Border>
 
+        </StackPanel>
+        </ScrollViewer>
+
         <!-- Footer -->
-        <Border Grid.Row="4" Padding="18,6,18,12">
+        <Border Grid.Row="2" Padding="18,6,18,12">
             <DockPanel>
                 <CheckBox x:Name="AutoStart" Content="הפעל עם עליית ווינדוס" Foreground="{StaticResource Fg}"
                           VerticalAlignment="Center" Checked="OnAutoStartChanged" Unchecked="OnAutoStartChanged"/>

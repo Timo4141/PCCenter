@@ -101,6 +101,8 @@ namespace PCCenter
             }
             catch { }
 
+            _ = UpdateHardware();
+
             if (IsVisible && !_scanning)
             {
                 _scanning = true;

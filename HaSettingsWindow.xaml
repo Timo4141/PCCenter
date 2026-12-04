@@ -1,0 +1,23 @@
+<Window x:Class="PCCenter.HaSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="חיבור ל-Home Assistant" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        Background="{StaticResource Bg}" FlowDirection="RightToLeft"
+        WindowStartupLocation="CenterOwner" Icon="Assets/app.ico">
+    <StackPanel Margin="22">
+        <TextBlock TextWrapping="Wrap" LineHeight="21"
+                   Text="כדי שמצב צילום / משחקים / רגיל יחליף גם את התאורה, PC Center מפעיל את אותם מתגים ש-Alexa מפעילה ב-HA (game_mode / photo_mode)."/>
+        <TextBlock Text="כתובת HA (למשל http://192.168.1.10:8123)" Foreground="{StaticResource Dim}" Margin="0,14,0,4"/>
+        <TextBox x:Name="UrlBox" FlowDirection="LeftToRight" Height="30" FontSize="14" VerticalContentAlignment="Center"/>
+        <TextBlock Text="Long-lived access token" Foreground="{StaticResource Dim}" Margin="0,12,0,4"/>
+        <PasswordBox x:Name="TokenBox" FlowDirection="LeftToRight" Height="30" FontSize="14" VerticalContentAlignment="Center"/>
+        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" LineHeight="18"
+                   Text="איפה מקבלים: ב-HA לחץ על הפרופיל שלך (למטה משמאל) ← Security ← Long-lived access tokens ← Create token. הטוקן נשמר מוצפן בחשבון המשתמש הזה בלבד."/>
+        <TextBlock x:Name="Msg" Margin="0,10,0,0" TextWrapping="Wrap"/>
+        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+            <Button Content="בדוק ושמור" Width="110" Height="34" Click="OnSave" IsDefault="True"/>
+            <Button Content="נתק" Width="80" Height="34" Margin="8,0,0,0" Click="OnClear"/>
+            <Button Content="סגור" Width="80" Height="34" Margin="8,0,0,0" IsCancel="True" Click="OnCloseBtn"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

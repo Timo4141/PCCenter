@@ -1,0 +1,137 @@
+<Window x:Class="PCCenter.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PC Center" Height="780" Width="820" MinHeight="660" MinWidth="740"
+        Background="{StaticResource Bg}" FlowDirection="RightToLeft"
+        WindowStartupLocation="CenterScreen"
+        Icon="Assets/app.ico">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header with logo -->
+        <Border Grid.Row="0" Background="#000000" Padding="18,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center" FlowDirection="LeftToRight" Margin="12,0,0,0">
+                    <TextBlock x:Name="ClockText" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                    <TextBlock x:Name="DateText" Foreground="{StaticResource Dim}" HorizontalAlignment="Right"/>
+                </StackPanel>
+                <Image Source="Assets/logo.jpg" Height="112" HorizontalAlignment="Right" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality" FlowDirection="LeftToRight"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Live meters -->
+        <UniformGrid Grid.Row="1" Columns="4" Margin="14,14,14,6">
+            <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="מעבד" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="CpuText" FontSize="28" FontWeight="SemiBold" Text="--" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                    <ProgressBar x:Name="CpuBar" Style="{StaticResource Meter}" Foreground="#4CC38A" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="זיכרון" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="RamText" FontSize="28" FontWeight="SemiBold" Text="--" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                    <ProgressBar x:Name="RamBar" Style="{StaticResource Meter}" Foreground="#5AA9F0" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="RamSub" FlowDirection="LeftToRight" HorizontalAlignment="Right" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="פעילות דיסק" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="DiskText" FontSize="28" FontWeight="SemiBold" Text="--" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                    <ProgressBar x:Name="DiskBar" Style="{StaticResource Meter}" Foreground="#E7B24C" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14">
+                <StackPanel>
+                    <TextBlock x:Name="FreeLabel" Text="מקום פנוי C:" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="FreeText" FontSize="28" FontWeight="SemiBold" Text="--" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                    <ProgressBar x:Name="FreeBar" Style="{StaticResource Meter}" Foreground="#B58CF0" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="FreeSub" FlowDirection="RightToLeft" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Modes -->
+        <Border Grid.Row="2" Background="{StaticResource Card}" CornerRadius="10" Margin="18,8,18,6" Padding="14">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,10">
+                    <TextBlock Text="מצב מחשב" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ModeCurrent" DockPanel.Dock="Left" Margin="12,0,0,0" Foreground="{StaticResource Accent}" Text="מצב נוכחי: --"/>
+                </DockPanel>
+                <UniformGrid Columns="3">
+                    <StackPanel Margin="0,0,4,0">
+                        <Button x:Name="BtnGame" Style="{StaticResource ModeBtn}" Content="🎮  משחקים" Click="OnMode" Tag="Game" Margin="0"/>
+                        <TextBlock Foreground="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="2,8,2,0" LineHeight="17"
+                                   Text="ביצועים מרביים: Ultimate Performance ו-Game Mode. סוגר בעדינות Lightroom, Photoshop, CapCut, Acrobat, WhatsApp, Teams ועוצר ברקע Grammarly, Drive, OneDrive. משחקים, Chrome ו-Claude לא נסגרים. תאורה: סצנת משחק."/>
+                    </StackPanel>
+                    <StackPanel Margin="4,0">
+                        <Button x:Name="BtnPhoto" Style="{StaticResource ModeBtn}" Content="📷  צילום" Click="OnMode" Tag="Photo" Margin="0"/>
+                        <TextBlock Foreground="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="2,8,2,0" LineHeight="17"
+                                   Text="לעריכת תמונות: Ultimate Performance, פותח Lightroom, מחזיר OneDrive וסנכרונים, סוגר מפעילי EA ו-Epic (רק אם אין משחק פתוח). תאורה: לבן אחיד 6500K, בלי צבעים."/>
+                    </StackPanel>
+                    <StackPanel Margin="4,0,0,0">
+                        <Button x:Name="BtnNormal" Style="{StaticResource ModeBtn}" Content="🖥  רגיל" Click="OnMode" Tag="Normal" Margin="0"/>
+                        <TextBlock Foreground="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="2,8,2,0" LineHeight="17"
+                                   Text="יומיומי: תוכנית חשמל Balanced (שקטה וחסכונית) ומחזיר את כל מה שנעצר במצב משחקים. תאורה: רגילה."/>
+                    </StackPanel>
+                </UniformGrid>
+                <TextBlock x:Name="ModeStatus" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Top processes -->
+        <Border Grid.Row="3" Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="התוכנות שצורכות הכי הרבה" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="90"/>
+                        <ColumnDefinition Width="110"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="תוכנה" Foreground="{StaticResource Dim}" FontSize="12"/>
+                    <TextBlock Grid.Column="1" Text="מעבד" Foreground="{StaticResource Dim}" FontSize="12"/>
+                    <TextBlock Grid.Column="2" Text="זיכרון" Foreground="{StaticResource Dim}" FontSize="12"/>
+                </Grid>
+                <ItemsControl x:Name="ProcList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="110"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Cpu}" FlowDirection="LeftToRight" HorizontalAlignment="Right" Margin="0,0,20,0"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Mem}" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </DockPanel>
+        </Border>
+
+        <!-- Footer -->
+        <Border Grid.Row="4" Padding="18,6,18,12">
+            <DockPanel>
+                <CheckBox x:Name="AutoStart" Content="הפעל עם עליית ווינדוס" Foreground="{StaticResource Fg}"
+                          VerticalAlignment="Center" Checked="OnAutoStartChanged" Unchecked="OnAutoStartChanged"/>
+                <Button Content="אודות" Margin="14,0,0,0" Padding="12,3" Click="OnAbout"/>
+                <Button x:Name="BtnLogs" Content="לוגים ▾" Margin="8,0,0,0" Padding="12,3" Click="OnLogs"/>
+                <Button x:Name="BtnHa" Content="חיבור HA" Margin="8,0,0,0" Padding="12,3" Click="OnHa"/>
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Foreground="{StaticResource Dim}" FontSize="11"
+                           VerticalAlignment="Center" FlowDirection="LeftToRight"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,23 @@
+<Window x:Class="PCCenter.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="אודות PC Center" Width="520" Height="520" ResizeMode="NoResize"
+        Background="{StaticResource Bg}" FlowDirection="RightToLeft"
+        WindowStartupLocation="CenterOwner" Icon="Assets/app.ico">
+    <StackPanel>
+        <Border Background="#000000" Padding="10">
+            <Image Source="Assets/logo.jpg" Height="150" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Border>
+        <StackPanel Margin="24,16,24,0">
+            <TextBlock Text="PC Center" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Ver" Foreground="{StaticResource Dim}" Margin="0,2,0,12" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+            <TextBlock TextWrapping="Wrap" LineHeight="22"
+                       Text="מרכז שליטה אישי למחשב: מדדים חיים, החלפת מצבי מחשב (משחקים / צילום / רגיל) דרך Home Assistant, וחבילת לוגים לקריסות. עובד מקומית, לא שולח מידע לשום שרת מלבד ה-Home Assistant שלך."/>
+            <TextBlock Text="יוצר ובעלים" Foreground="{StaticResource Dim}" Margin="0,16,0,0"/>
+            <TextBlock Text="Andrey Gergusevich ™" FontSize="15"/>
+            <TextBlock Text="נתיבים" Foreground="{StaticResource Dim}" Margin="0,16,0,0"/>
+            <TextBlock x:Name="Paths" FontSize="12" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+            <Button Content="סגור" Width="100" Height="34" Margin="0,18,0,0" HorizontalAlignment="Left" IsDefault="True" IsCancel="True" Click="OnClose"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

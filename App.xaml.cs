@@ -1,0 +1,94 @@
+using System;
+using System.Drawing;
+using System.Threading;
+using System.Windows;
+using Forms = System.Windows.Forms;
+
+namespace PCCenter
+{
+    public partial class App : Application
+    {
+        public static bool Quitting;
+
+        Mutex _mutex;
+        EventWaitHandle _showSignal;
+        Forms.NotifyIcon _tray;
+        MainWindow _win;
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+
+            bool first;
+            _mutex = new Mutex(true, @"Local\PCCenter.SingleInstance", out first);
+            _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PCCenter.Show");
+            if (!first)
+            {
+                // Already running: ask the first copy to show its window, then quit.
+                _showSignal.Set();
+                Quitting = true;
+                Shutdown();
+                return;
+            }
+
+            var waiter = new Thread(() =>
+            {
+                while (_showSignal.WaitOne()) Dispatcher.Invoke(ShowWindow);
+            }) { IsBackground = true };
+            waiter.Start();
+
+            _win = new MainWindow();
+            BuildTray();
+
+            bool toTray = Array.IndexOf(e.Args, "--tray") >= 0;
+            if (!toTray) ShowWindow();
+        }
+
+        void BuildTray()
+        {
+            Icon icon;
+            try { icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath); }
+            catch { icon = SystemIcons.Application; }
+
+            var menu = new Forms.ContextMenuStrip();
+            menu.Items.Add("פתח את PC Center", null, (s, a) => ShowWindow());
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("מצב משחקים", null, (s, a) => _win.RunMode("Game"));
+            menu.Items.Add("מצב צילום", null, (s, a) => _win.RunMode("Photo"));
+            menu.Items.Add("מצב רגיל", null, (s, a) => _win.RunMode("Normal"));
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("אודות", null, (s, a) => _win.ShowAbout());
+            menu.Items.Add("יציאה", null, (s, a) => Quit());
+            menu.RightToLeft = Forms.RightToLeft.Yes;
+
+            _tray = new Forms.NotifyIcon
+            {
+                Icon = icon,
+                Text = "PC Center",
+                Visible = true,
+                ContextMenuStrip = menu
+            };
+            _tray.MouseClick += (s, a) => { if (a.Button == Forms.MouseButtons.Left) ShowWindow(); };
+        }
+
+        void ShowWindow()
+        {
+            _win.Show();
+            if (_win.WindowState == WindowState.Minimized) _win.WindowState = WindowState.Normal;
+            _win.Activate();
+        }
+
+        void Quit()
+        {
+            Quitting = true;
+            if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
+            Shutdown();
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
+            base.OnExit(e);
+        }
+    }
+}

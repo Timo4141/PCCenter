@@ -65,7 +65,7 @@
             <StackPanel>
                 <DockPanel Margin="0,0,0,10">
                     <TextBlock Text="מצב מחשב" FontSize="15" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="ModeCurrent" DockPanel.Dock="Left" Margin="12,0,0,0" Foreground="{StaticResource Accent}" Text="מצב נוכחי: --"/>
+                    <TextBlock x:Name="ModeCurrent" DockPanel.Dock="Left" Margin="12,0,0,0" Foreground="#4CC38A" Text="מצב נוכחי: --"/>
                 </DockPanel>
                 <UniformGrid Columns="3">
                     <StackPanel Margin="0,0,4,0">

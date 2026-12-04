@@ -44,6 +44,7 @@ namespace PCCenter
         public MainWindow()
         {
             InitializeComponent();
+            WindowTheme.Apply(this);
 
             VersionText.Text = "PC Center v" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3)
                                + "  ·  Andrey Gergusevich";

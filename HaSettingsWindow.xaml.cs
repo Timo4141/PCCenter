@@ -7,6 +7,7 @@ namespace PCCenter
         public HaSettingsWindow()
         {
             InitializeComponent();
+            WindowTheme.Apply(this);
             UrlBox.Text = HaClient.Url ?? "";
             if (HaClient.Configured) Msg.Text = "מחובר.";
         }

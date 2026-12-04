@@ -37,6 +37,9 @@ namespace PCCenter
             }) { IsBackground = true };
             waiter.Start();
 
+            var accent = WindowTheme.SystemAccent();
+            if (accent.HasValue) Resources["Accent"] = new System.Windows.Media.SolidColorBrush(accent.Value);
+
             _win = new MainWindow();
             BuildTray();
 

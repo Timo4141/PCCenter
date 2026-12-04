@@ -68,21 +68,27 @@
                     <TextBlock x:Name="ModeCurrent" DockPanel.Dock="Left" Margin="12,0,0,0" Foreground="#4CC38A" Text="מצב נוכחי: --"/>
                 </DockPanel>
                 <UniformGrid Columns="3">
-                    <StackPanel Margin="0,0,4,0">
-                        <Button x:Name="BtnGame" Style="{StaticResource ModeBtn}" Content="🎮  משחקים" Click="OnMode" Tag="Game" Margin="0"/>
-                        <TextBlock Foreground="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="2,8,2,0" LineHeight="17"
-                                   Text="ביצועים מרביים: Ultimate Performance ו-Game Mode. סוגר בעדינות Lightroom, Photoshop, CapCut, Acrobat, WhatsApp, Teams ועוצר ברקע Grammarly, Drive, OneDrive. משחקים, Chrome ו-Claude לא נסגרים. תאורה: סצנת משחק."/>
-                    </StackPanel>
-                    <StackPanel Margin="4,0">
-                        <Button x:Name="BtnPhoto" Style="{StaticResource ModeBtn}" Content="📷  צילום" Click="OnMode" Tag="Photo" Margin="0"/>
-                        <TextBlock Foreground="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="2,8,2,0" LineHeight="17"
-                                   Text="לעריכת תמונות: Ultimate Performance, פותח Lightroom, מחזיר OneDrive וסנכרונים, סוגר מפעילי EA ו-Epic (רק אם אין משחק פתוח). תאורה: לבן אחיד 6500K, בלי צבעים."/>
-                    </StackPanel>
-                    <StackPanel Margin="4,0,0,0">
-                        <Button x:Name="BtnNormal" Style="{StaticResource ModeBtn}" Content="🖥  רגיל" Click="OnMode" Tag="Normal" Margin="0"/>
-                        <TextBlock Foreground="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" Margin="2,8,2,0" LineHeight="17"
-                                   Text="יומיומי: תוכנית חשמל Balanced (שקטה וחסכונית) ומחזיר את כל מה שנעצר במצב משחקים. תאורה: רגילה."/>
-                    </StackPanel>
+                    <Button x:Name="BtnGame" Style="{StaticResource ModeBtn}" Content="🎮  משחקים" Click="OnMode" Tag="Game" Margin="0,0,4,0"
+                            ToolTipService.InitialShowDelay="700" ToolTipService.ShowDuration="30000">
+                        <Button.ToolTip>
+                            <TextBlock FlowDirection="RightToLeft" TextWrapping="Wrap" MaxWidth="340" LineHeight="20"
+                                       Text="מצב משחקים: ביצועים מרביים&#10;• תוכנית חשמל Ultimate Performance ו-Game Mode&#10;• סוגר בעדינות: Lightroom, Photoshop, CapCut, Acrobat, WhatsApp, Teams&#10;• עוצר ברקע: Grammarly, Google Drive, OneDrive&#10;• לא נוגע במשחקים, Chrome ו-Claude&#10;• תאורה ב-HA: סצנת משחק"/>
+                        </Button.ToolTip>
+                    </Button>
+                    <Button x:Name="BtnPhoto" Style="{StaticResource ModeBtn}" Content="📷  צילום" Click="OnMode" Tag="Photo" Margin="4,0"
+                            ToolTipService.InitialShowDelay="700" ToolTipService.ShowDuration="30000">
+                        <Button.ToolTip>
+                            <TextBlock FlowDirection="RightToLeft" TextWrapping="Wrap" MaxWidth="340" LineHeight="20"
+                                       Text="מצב צילום: עריכת תמונות&#10;• תוכנית חשמל Ultimate Performance&#10;• פותח Lightroom ומחזיר OneDrive וסנכרונים&#10;• סוגר מפעילי EA ו-Epic (רק אם אין משחק פתוח)&#10;• תאורה ב-HA: לבן אחיד 6500K, בלי צבעים"/>
+                        </Button.ToolTip>
+                    </Button>
+                    <Button x:Name="BtnNormal" Style="{StaticResource ModeBtn}" Content="🖥  רגיל" Click="OnMode" Tag="Normal" Margin="4,0,0,0"
+                            ToolTipService.InitialShowDelay="700" ToolTipService.ShowDuration="30000">
+                        <Button.ToolTip>
+                            <TextBlock FlowDirection="RightToLeft" TextWrapping="Wrap" MaxWidth="340" LineHeight="20"
+                                       Text="מצב רגיל: יומיומי&#10;• תוכנית חשמל Balanced (שקטה וחסכונית)&#10;• מחזיר את כל מה שנעצר במצב משחקים&#10;• תאורה ב-HA: רגילה"/>
+                        </Button.ToolTip>
+                    </Button>
                 </UniformGrid>
                 <TextBlock x:Name="ModeStatus" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
             </StackPanel>

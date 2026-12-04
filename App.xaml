@@ -78,6 +78,18 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="ToolTip">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="#1B1D26" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                CornerRadius="8" Padding="12,10">
+                            <ContentPresenter TextElement.Foreground="{StaticResource Fg}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="#22252F"/>
             <Setter Property="Foreground" Value="{StaticResource Fg}"/>

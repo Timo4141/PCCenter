@@ -281,3 +281,33 @@ namespace PCCenter
         }
     }
 }
+
+namespace PCCenter
+{
+    public partial class MainWindow
+    {
+        async void OnSpeed(object sender, RoutedEventArgs e)
+        {
+            BtnSpeed.IsEnabled = false;
+            try
+            {
+                SpeedResult.Text = "Latency...";
+                double lat = await SpeedTest.Latency();
+                string head = "Latency " + lat.ToString("0") + " ms";
+
+                SpeedResult.Text = head + "   |   Download: running...";
+                double down = await SpeedTest.Download(8, v => Dispatcher.BeginInvoke(new Action(() =>
+                    SpeedResult.Text = head + "   |   Download: " + v.ToString("0") + " Mbps")));
+                head += "   |   Download " + down.ToString("0") + " Mbps";
+
+                SpeedResult.Text = head + "   |   Upload: running...";
+                double up = await SpeedTest.Upload(6, v => Dispatcher.BeginInvoke(new Action(() =>
+                    SpeedResult.Text = head + "   |   Upload: " + v.ToString("0") + " Mbps")));
+
+                SpeedResult.Text = head + "   |   Upload " + up.ToString("0") + " Mbps   (" + DateTime.Now.ToString("HH:mm") + ", Cloudflare)";
+            }
+            catch (Exception ex) { SpeedResult.Text = "הבדיקה נכשלה: " + ex.Message; }
+            finally { BtnSpeed.IsEnabled = true; }
+        }
+    }
+}

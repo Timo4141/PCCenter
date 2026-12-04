@@ -160,6 +160,7 @@
             <StackPanel>
                 <DockPanel Margin="0,0,0,8">
                     <TextBlock Text="רשת (כרטיסי רשת פעילים)" FontSize="15" FontWeight="SemiBold"/>
+                    <Button x:Name="BtnSpeed" DockPanel.Dock="Left" Content="בדיקת מהירות" Padding="12,3" Margin="8,0,0,0" Click="OnSpeed"/>
                     <Button x:Name="BtnPing" DockPanel.Dock="Left" Content="בדיקת חיבור מהירה" Padding="12,3" Click="OnPing"/>
                 </DockPanel>
                 <ItemsControl x:Name="NetList">
@@ -181,6 +182,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <TextBlock x:Name="SpeedResult" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
                 <TextBlock x:Name="PingResult" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
             </StackPanel>
         </Border>

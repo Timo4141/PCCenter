@@ -158,7 +158,7 @@
         <!-- Network (auto-detected) -->
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
             <StackPanel>
-                <DockPanel Margin="0,0,0,8">
+                <DockPanel Margin="0,0,0,8" LastChildFill="False">
                     <TextBlock Text="רשת (כרטיסי רשת פעילים)" FontSize="15" FontWeight="SemiBold"/>
                     <Button x:Name="BtnSpeed" DockPanel.Dock="Left" Content="בדיקת מהירות" Padding="12,3" Margin="8,0,0,0" Click="OnSpeed"/>
                     <Button x:Name="BtnPing" DockPanel.Dock="Left" Content="בדיקת חיבור מהירה" Padding="12,3" Click="OnPing"/>
@@ -182,8 +182,65 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock x:Name="SpeedResult" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
-                <TextBlock x:Name="PingResult" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                <!-- Speed test result cards -->
+                <UniformGrid x:Name="SpeedPanel" Columns="3" Margin="0,10,0,0" Visibility="Collapsed">
+                    <Border Background="#1D2029" CornerRadius="8" Margin="0,0,4,0" Padding="14,10">
+                        <StackPanel>
+                            <TextBlock Text="⬇  הורדה" Foreground="{StaticResource Dim}"/>
+                            <StackPanel Orientation="Horizontal" FlowDirection="LeftToRight" HorizontalAlignment="Right">
+                                <TextBlock x:Name="SpeedDown" Text="--" FontSize="30" FontWeight="SemiBold" Foreground="#4CC38A"/>
+                                <TextBlock Text=" Mbps" Foreground="{StaticResource Dim}" VerticalAlignment="Bottom" Margin="0,0,0,5"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#1D2029" CornerRadius="8" Margin="4,0" Padding="14,10">
+                        <StackPanel>
+                            <TextBlock Text="⬆  העלאה" Foreground="{StaticResource Dim}"/>
+                            <StackPanel Orientation="Horizontal" FlowDirection="LeftToRight" HorizontalAlignment="Right">
+                                <TextBlock x:Name="SpeedUp" Text="--" FontSize="30" FontWeight="SemiBold" Foreground="#5AA9F0"/>
+                                <TextBlock Text=" Mbps" Foreground="{StaticResource Dim}" VerticalAlignment="Bottom" Margin="0,0,0,5"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#1D2029" CornerRadius="8" Margin="4,0,0,0" Padding="14,10">
+                        <StackPanel>
+                            <TextBlock Text="⏱  זמן תגובה" Foreground="{StaticResource Dim}"/>
+                            <StackPanel Orientation="Horizontal" FlowDirection="LeftToRight" HorizontalAlignment="Right">
+                                <TextBlock x:Name="SpeedLat" Text="--" FontSize="30" FontWeight="SemiBold" Foreground="#E7B24C"/>
+                                <TextBlock Text=" ms" Foreground="{StaticResource Dim}" VerticalAlignment="Bottom" Margin="0,0,0,5"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+                <TextBlock x:Name="SpeedNote" Foreground="{StaticResource Dim}" FontSize="11.5" Margin="2,6,0,0"/>
+
+                <!-- Connection check -->
+                <ItemsControl x:Name="PingList" Margin="0,10,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#1D2029" CornerRadius="8" Padding="12,8" Margin="0,2">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="90"/>
+                                        <ColumnDefinition Width="90"/>
+                                        <ColumnDefinition Width="90"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse Width="10" Height="10" Fill="{Binding Dot}" HorizontalAlignment="Left"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Label}"/>
+                                        <TextBlock Text="{Binding Host}" Foreground="{StaticResource Dim}" FontSize="11" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2"><TextBlock Text="ממוצע" Foreground="{StaticResource Dim}" FontSize="11"/><TextBlock Text="{Binding Avg}" FlowDirection="LeftToRight" HorizontalAlignment="Left"/></StackPanel>
+                                    <StackPanel Grid.Column="3"><TextBlock Text="מקסימום" Foreground="{StaticResource Dim}" FontSize="11"/><TextBlock Text="{Binding Max}" FlowDirection="LeftToRight" HorizontalAlignment="Left"/></StackPanel>
+                                    <StackPanel Grid.Column="4"><TextBlock Text="אובדן" Foreground="{StaticResource Dim}" FontSize="11"/><TextBlock Text="{Binding Loss}" FlowDirection="LeftToRight" HorizontalAlignment="Left"/></StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="PingNote" Foreground="{StaticResource Dim}" FontSize="11.5" Margin="2,6,0,0" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
 

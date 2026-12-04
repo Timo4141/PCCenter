@@ -13,6 +13,7 @@ namespace PCCenter
     {
         const string Host = "https://speed.cloudflare.com";
         const int Streams = 4;
+        static string _err;
 
         static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 
@@ -45,6 +46,8 @@ namespace PCCenter
                         while (!cts.IsCancellationRequested)
                         {
                             using (var resp = await Http.GetAsync(Host + "/__down?bytes=50000000", HttpCompletionOption.ResponseHeadersRead, cts.Token))
+                            {
+                                resp.EnsureSuccessStatusCode();   // e.g. 429 = Cloudflare rate limit after repeated tests
                             using (var s = await resp.Content.ReadAsStreamAsync())
                             {
                                 int n;
@@ -54,14 +57,18 @@ namespace PCCenter
                                     progress?.Invoke(Interlocked.Read(ref total) * 8 / 1e6 / Math.Max(0.2, sw.Elapsed.TotalSeconds));
                                 }
                             }
+                            }
                         }
                     }
                     catch (OperationCanceledException) { }
-                    catch (HttpRequestException) { }
+                    catch (System.IO.IOException) { }
+                    catch (HttpRequestException ex) { Interlocked.CompareExchange(ref _err, ex.Message, null); }
                 }).ToArray();
                 await Task.WhenAll(tasks);
             }
             sw.Stop();
+            if (Interlocked.Read(ref total) < 100000)
+                throw new InvalidOperationException("ההורדה לא התחילה" + (_err != null ? " (" + _err + ")" : "") + ". ייתכן שהשרת מגביל בדיקות חוזרות, נסה שוב בעוד דקה.");
             return Interlocked.Read(ref total) * 8 / 1e6 / sw.Elapsed.TotalSeconds;
         }
 
@@ -89,7 +96,7 @@ namespace PCCenter
                         }
                     }
                     catch (OperationCanceledException) { }
-                    catch (HttpRequestException) { }
+                    catch (HttpRequestException ex) { Interlocked.CompareExchange(ref _err, ex.Message, null); }
                 }).ToArray();
                 await Task.WhenAll(tasks);
             }

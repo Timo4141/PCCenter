@@ -183,7 +183,7 @@ namespace PCCenter
                     if (n.OperationalStatus != OperationalStatus.Up) continue;
                     if (n.NetworkInterfaceType == NetworkInterfaceType.Loopback || n.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
                     string desc = n.Description ?? "";
-                    if (desc.IndexOf("Virtual", StringComparison.OrdinalIgnoreCase) >= 0 || n.Name.StartsWith("vEthernet", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (System.Text.RegularExpressions.Regex.IsMatch(desc + " " + n.Name, "Virtual|vEthernet|WFP|QoS|Filter|Miniport|Pseudo|Bluetooth", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
 
                     var st = n.GetIPv4Statistics();
                     string down = "--", up = "--";
@@ -227,8 +227,20 @@ namespace PCCenter
             return null;
         }
 
-        static async Task<string> PingLine(string label, string host)
+        public class PingRow
         {
+            public string Label { get; set; } public string Host { get; set; }
+            public string Avg { get; set; } public string Max { get; set; } public string Loss { get; set; }
+            public Brush Dot { get; set; }
+        }
+
+        static readonly Brush Good = new SolidColorBrush(Color.FromRgb(0x4C, 0xC3, 0x8A));
+        static readonly Brush Meh = new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C));
+        static readonly Brush Bad = new SolidColorBrush(Color.FromRgb(0xE5, 0x5B, 0x5B));
+
+        static async Task<PingRow> PingHost(string label, string host, int goodMs, int mehMs)
+        {
+            var row = new PingRow { Label = label, Host = host, Avg = "--", Max = "--", Loss = "--", Dot = Bad };
             try
             {
                 using (var p = new Ping())
@@ -239,28 +251,63 @@ namespace PCCenter
                         var r = await p.SendPingAsync(host, 1500);
                         if (r.Status == IPStatus.Success) times.Add(r.RoundtripTime); else lost++;
                     }
-                    return label + " (" + host + "): " + (times.Count > 0
-                        ? "avg " + times.Average().ToString("0") + " ms, max " + times.Max() + " ms" : "no reply") + ", loss " + (100 * lost / 4) + "%";
+                    row.Loss = (100 * lost / 4) + "%";
+                    if (times.Count > 0)
+                    {
+                        double avg = times.Average();
+                        row.Avg = avg.ToString("0") + " ms";
+                        row.Max = times.Max() + " ms";
+                        row.Dot = (lost == 0 && avg <= goodMs) ? Good : (lost <= 1 && avg <= mehMs) ? Meh : Bad;
+                    }
                 }
             }
-            catch (Exception ex) { return label + " (" + host + "): " + ex.Message; }
+            catch { }
+            return row;
         }
 
         async void OnPing(object sender, RoutedEventArgs e)
         {
             BtnPing.IsEnabled = false;
-            PingResult.Text = "בודק...";
+            PingNote.Text = "בודק חיבור...";
+            PingList.ItemsSource = null;
             try
             {
-                var lines = new List<string>();
+                var rows = new List<PingRow>();
                 string gw = FirstGateway();
-                if (gw != null) lines.Add(await PingLine("Router", gw));
-                lines.Add(await PingLine("Cloudflare DNS", "1.1.1.1"));
-                lines.Add(await PingLine("Google DNS", "8.8.8.8"));
-                PingResult.Text = string.Join("\r\n", lines);
+                if (gw != null) rows.Add(await PingHost("הנתב שלך", gw, 5, 20));
+                rows.Add(await PingHost("Cloudflare DNS", "1.1.1.1", 30, 80));
+                rows.Add(await PingHost("Google DNS", "8.8.8.8", 30, 80));
+                PingList.ItemsSource = rows;
+                PingNote.Text = "זמן תגובה ואובדן חבילות (4 בדיקות לכל יעד). ירוק = תקין, צהוב = איטי, אדום = בעיה";
             }
             finally { BtnPing.IsEnabled = true; }
         }
+
+        async void OnSpeed(object sender, RoutedEventArgs e)
+        {
+            BtnSpeed.IsEnabled = false;
+            SpeedPanel.Visibility = Visibility.Visible;
+            SpeedDown.Text = SpeedUp.Text = SpeedLat.Text = "--";
+            try
+            {
+                SpeedNote.Text = "בודק זמן תגובה...";
+                double lat = await SpeedTest.Latency();
+                SpeedLat.Text = lat.ToString("0");
+
+                SpeedNote.Text = "בודק הורדה (8 שניות)...";
+                double down = await SpeedTest.Download(8, v => Dispatcher.BeginInvoke(new Action(() => SpeedDown.Text = v.ToString("0"))));
+                SpeedDown.Text = down.ToString("0");
+
+                SpeedNote.Text = "בודק העלאה (6 שניות)...";
+                double up = await SpeedTest.Upload(6, v => Dispatcher.BeginInvoke(new Action(() => SpeedUp.Text = v.ToString("0"))));
+                SpeedUp.Text = up.ToString("0");
+
+                SpeedNote.Text = "הבדיקה הסתיימה ב-" + DateTime.Now.ToString("HH:mm") + " מול שרת Cloudflare";
+            }
+            catch (Exception ex) { SpeedNote.Text = "הבדיקה נכשלה: " + ex.Message; }
+            finally { BtnSpeed.IsEnabled = true; }
+        }
+
 
         // ---------- called from the 2-second tick ----------
         bool _hwBusy;
@@ -286,36 +333,6 @@ namespace PCCenter
                 }
             }
             finally { _hwBusy = false; }
-        }
-    }
-}
-
-namespace PCCenter
-{
-    public partial class MainWindow
-    {
-        async void OnSpeed(object sender, RoutedEventArgs e)
-        {
-            BtnSpeed.IsEnabled = false;
-            try
-            {
-                SpeedResult.Text = "Latency...";
-                double lat = await SpeedTest.Latency();
-                string head = "Latency " + lat.ToString("0") + " ms";
-
-                SpeedResult.Text = head + "   |   Download: running...";
-                double down = await SpeedTest.Download(8, v => Dispatcher.BeginInvoke(new Action(() =>
-                    SpeedResult.Text = head + "   |   Download: " + v.ToString("0") + " Mbps")));
-                head += "   |   Download " + down.ToString("0") + " Mbps";
-
-                SpeedResult.Text = head + "   |   Upload: running...";
-                double up = await SpeedTest.Upload(6, v => Dispatcher.BeginInvoke(new Action(() =>
-                    SpeedResult.Text = head + "   |   Upload: " + v.ToString("0") + " Mbps")));
-
-                SpeedResult.Text = head + "   |   Upload " + up.ToString("0") + " Mbps   (" + DateTime.Now.ToString("HH:mm") + ", Cloudflare)";
-            }
-            catch (Exception ex) { SpeedResult.Text = "הבדיקה נכשלה: " + ex.Message; }
-            finally { BtnSpeed.IsEnabled = true; }
         }
     }
 }

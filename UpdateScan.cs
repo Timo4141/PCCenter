@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32;
+
+namespace PCCenter
+{
+    public class UpdItem
+    {
+        public string Id { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Kind { get; set; } = "win";        // win | driver | app
+        public int Importance { get; set; } = 2;         // 0 important, 1 recommended, 2 optional
+        public string Explain { get; set; } = "";
+        public string Current { get; set; } = "";
+        public string Available { get; set; } = "";
+        public bool Reboot { get; set; }
+        public string Kb { get; set; } = "";
+        public long SizeMB { get; set; }
+    }
+
+    public class UpdResult
+    {
+        public DateTime When { get; set; }
+        public List<UpdItem> Items { get; set; } = new List<UpdItem>();
+        public string WinError { get; set; } = "";
+        public string AppError { get; set; } = "";
+    }
+
+    public class UpdSettings
+    {
+        public bool ScanOn { get; set; } = true;
+        public string ScanTime { get; set; } = "12:00";
+        public DateTime LastScanDay { get; set; } = DateTime.MinValue;
+        public bool RestartPromptOn { get; set; } = true;
+        public int RestartDays { get; set; } = 0;            // 0 = automatic by computer type
+        public DateTime SnoozeUntil { get; set; } = DateTime.MinValue;
+    }
+
+    public static class UpdateStore
+    {
+        static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCCenter");
+        static string SetFile => Path.Combine(Dir, App.Preview ? "updates-preview.json" : "updates.json");
+        static string CacheFile => Path.Combine(Dir, App.Preview ? "updates-cache-preview.json" : "updates-cache.json");
+
+        public static UpdSettings LoadSettings()
+        {
+            try { if (File.Exists(SetFile)) return JsonSerializer.Deserialize<UpdSettings>(File.ReadAllText(SetFile)) ?? new UpdSettings(); } catch { }
+            return new UpdSettings();
+        }
+        public static void SaveSettings(UpdSettings s) { try { Directory.CreateDirectory(Dir); File.WriteAllText(SetFile, JsonSerializer.Serialize(s)); } catch { } }
+        public static UpdResult LoadCache()
+        {
+            try { if (File.Exists(CacheFile)) return JsonSerializer.Deserialize<UpdResult>(File.ReadAllText(CacheFile)); } catch { }
+            return null;
+        }
+        public static void SaveCache(UpdResult r) { try { Directory.CreateDirectory(Dir); File.WriteAllText(CacheFile, JsonSerializer.Serialize(r)); } catch { } }
+    }
+
+    /// <summary>Read-only scan: Windows Update (WUA search) and software updates (winget). Nothing is installed here.</summary>
+    public static class UpdateScan
+    {
+        public static UpdResult Run()
+        {
+            var r = new UpdResult { When = DateTime.Now };
+            try { r.Items.AddRange(ScanWindows()); } catch (Exception ex) { r.WinError = WinErr(ex); }
+            try { string err; r.Items.AddRange(ScanWinget(out err)); r.AppError = err ?? ""; } catch (Exception ex) { r.AppError = ex.Message; }
+            r.Items = r.Items.OrderBy(i => i.Importance).ThenBy(i => i.Kind == "app" ? 1 : 0).ThenBy(i => i.Title).ToList();
+            return r;
+        }
+
+        static string WinErr(Exception ex)
+        {
+            var c = ex as COMException ?? ex.InnerException as COMException;
+            if (c != null && (uint)c.ErrorCode == 0x80240437) return "שירות העדכונים של ווינדוס כבוי או חסום.";
+            if (c != null && (uint)c.ErrorCode == 0x80072EE7) return "אין חיבור לשרתי העדכונים של מיקרוסופט.";
+            return "לא הצלחתי לבדוק עדכוני ווינדוס: " + ex.Message;
+        }
+
+        // ---------- Windows Update ----------
+        static IEnumerable<UpdItem> ScanWindows()
+        {
+            var list = new List<UpdItem>();
+            var t = Type.GetTypeFromProgID("Microsoft.Update.Session");
+            if (t == null) throw new Exception("רכיב Windows Update לא זמין");
+            dynamic session = Activator.CreateInstance(t);
+            dynamic searcher = session.CreateUpdateSearcher();
+            dynamic res = searcher.Search("IsInstalled=0 and IsHidden=0");
+            foreach (dynamic u in res.Updates)
+            {
+                try
+                {
+                    string title = (string)u.Title;
+                    var cats = new List<string>();
+                    try { foreach (dynamic c in u.Categories) cats.Add((string)c.Name); } catch { }
+                    if (cats.Any(c => c.IndexOf("Definition", StringComparison.OrdinalIgnoreCase) >= 0)) continue; // Defender definitions update by themselves
+                    string sev = ""; try { sev = (string)u.MsrcSeverity ?? ""; } catch { }
+                    string kb = ""; try { foreach (dynamic k in u.KBArticleIDs) { kb = "KB" + (string)k; break; } } catch { }
+                    bool reboot = false; try { reboot = (int)u.InstallationBehavior.RebootBehavior != 0; } catch { }
+                    long mb = 0; try { mb = (long)(Convert.ToDecimal(u.MaxDownloadSize) / 1048576m); } catch { }
+                    string desc = ""; try { desc = (string)u.Description ?? ""; } catch { }
+
+                    bool driver = cats.Any(c => c.Equals("Drivers", StringComparison.OrdinalIgnoreCase));
+                    bool security = cats.Any(c => c.IndexOf("Security", StringComparison.OrdinalIgnoreCase) >= 0 || c.IndexOf("Critical", StringComparison.OrdinalIgnoreCase) >= 0)
+                                    || sev == "Critical" || sev == "Important" || title.IndexOf("Security", StringComparison.OrdinalIgnoreCase) >= 0 || title.IndexOf("Cumulative", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool feature = title.IndexOf("Feature update", StringComparison.OrdinalIgnoreCase) >= 0 || cats.Any(c => c.Equals("Upgrades", StringComparison.OrdinalIgnoreCase));
+
+                    list.Add(new UpdItem
+                    {
+                        Id = kb != "" ? kb : title,
+                        Title = title,
+                        Kind = driver ? "driver" : "win",
+                        Importance = driver ? 2 : security ? 0 : 1,
+                        Explain = ExplainWindows(title, cats, sev, driver, feature, reboot, mb),
+                        Kb = kb,
+                        Reboot = reboot,
+                        SizeMB = mb
+                    });
+                }
+                catch { }
+            }
+            return list;
+        }
+
+        static bool Has(string s, string w) { return s.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0; }
+
+        static string ExplainWindows(string title, List<string> cats, string sev, bool driver, bool feature, bool reboot, long mb)
+        {
+            string e;
+            if (driver)
+                e = "עדכון דרייבר (התוכנה שמדברת עם רכיב חומרה במחשב). בדרך כלל מתקן באג או משפר תאימות. אם הכול עובד תקין, אפשר לדלג, ורצוי להתקין רק אם יש תקלה ברכיב הזה.";
+            else if (feature)
+                e = "עדכון גרסה גדול של ווינדוס: תכונות חדשות ושיפורים רבים. ההתקנה ארוכה ודורשת הפעלה מחדש, מומלץ לעשות אותה בזמן פנוי ואחרי נקודת שחזור.";
+            else if (Has(title, "Cumulative"))
+                e = "עדכון חודשי מצטבר: אוסף את כל התיקונים של ווינדוס. סוגר פרצות אבטחה ומתקן באגים ביציבות ובביצועים. זה העדכון הכי חשוב לשמור עליו מעודכן.";
+            else if (Has(title, ".NET"))
+                e = "עדכון ל-.NET, רכיב שתוכנות רבות נשענות עליו. מתקן אבטחה ויציבות ולא משנה כלום בשימוש היומיומי.";
+            else if (Has(title, "Malicious Software Removal"))
+                e = "כלי הסרת תוכנות זדוניות של מיקרוסופט: סורק פעם בחודש ומסיר איומים נפוצים. קטן ובטוח.";
+            else if (Has(title, "Edge"))
+                e = "עדכון לדפדפן Edge: תיקוני אבטחה ושיפורי מהירות.";
+            else if (Has(title, "Defender") || Has(title, "Platform"))
+                e = "עדכון לרכיבי Microsoft Defender (האנטי-וירוס של ווינדוס): משפר זיהוי איומים ויציבות.";
+            else if (Has(title, "Office"))
+                e = "עדכון ל-Office: תיקוני אבטחה ויציבות בתוכנות האופיס.";
+            else if (cats.Any(c => Has(c, "Security")) || sev == "Critical" || sev == "Important")
+                e = "עדכון אבטחה: סוגר פרצה שאפשר לנצל כדי לפגוע במחשב. מומלץ להתקין בהקדם.";
+            else
+                e = "עדכון של ווינדוס: תיקוני באגים ושיפורי יציבות. מומלץ להתקין כשנוח.";
+            if (sev == "Critical") e += " דרגת חומרה: קריטית.";
+            else if (sev == "Important") e += " דרגת חומרה: חשובה.";
+            if (reboot) e += " דורש הפעלה מחדש.";
+            if (mb > 0) e += " גודל: " + (mb >= 1024 ? (mb / 1024.0).ToString("0.0") + " GB" : mb + " MB") + ".";
+            return e;
+        }
+
+        // ---------- winget ----------
+        static readonly string[] Internet = { "chrome", "firefox", "edge", "brave", "opera", "zoom", "teams", "java", "adobe", "acrobat", "reader", "thunderbird", "tor", "7-zip", "winrar", "putty", "openssl", "node", "python", "git" };
+
+        static List<UpdItem> ScanWinget(out string error)
+        {
+            error = null;
+            var list = new List<UpdItem>();
+            string outp;
+            try
+            {
+                var psi = new ProcessStartInfo("winget", "upgrade --accept-source-agreements --disable-interactivity")
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8
+                };
+                using (var p = Process.Start(psi))
+                {
+                    var o = p.StandardOutput.ReadToEndAsync();
+                    if (!p.WaitForExit(120000)) { try { p.Kill(); } catch { } error = "winget לא הגיב בזמן."; return list; }
+                    outp = o.Result;
+                }
+            }
+            catch { error = "winget לא מותקן במחשב (בדיקת עדכוני תוכנות מדלגת)."; return list; }
+
+            var lines = outp.Replace("\r\n", "\n").Split('\n').Select(l => l.Contains('\r') ? l.Substring(l.LastIndexOf('\r') + 1) : l).ToList();
+            int h = lines.FindIndex(l => l.Contains("Id") && l.Contains("Version") && l.Contains("Available"));
+            if (h < 0) return list;               // "No installed package found" etc. means nothing to update
+            string head = lines[h];
+            int cId = head.IndexOf("Id"), cVer = head.IndexOf("Version"), cAv = head.IndexOf("Available"), cSrc = head.IndexOf("Source");
+            if (cId < 0 || cVer < 0 || cAv < 0) return list;
+            for (int i = h + 2; i < lines.Count; i++)
+            {
+                var l = lines[i];
+                if (string.IsNullOrWhiteSpace(l)) break;
+                if (l.Length <= cAv || l.StartsWith("-")) continue;
+                if (Regex(l, @"^\d+ (upgrades?|packages?) available")) break;
+                string name = Sub(l, 0, cId), id = Sub(l, cId, cVer), cur = Sub(l, cVer, cAv), av = Sub(l, cAv, cSrc > 0 ? cSrc : l.Length);
+                if (id == "" || av == "") continue;
+                list.Add(new UpdItem
+                {
+                    Id = id, Title = name == "" ? id : name, Kind = "app", Current = cur, Available = av,
+                    Importance = Internet.Any(k => Has(name + " " + id, k)) ? 1 : 2,
+                    Explain = ExplainApp(name == "" ? id : name, id, cur, av)
+                });
+            }
+            return list;
+        }
+
+        static bool Regex(string s, string p) { return System.Text.RegularExpressions.Regex.IsMatch(s, p); }
+        static string Sub(string l, int a, int b) { if (a >= l.Length) return ""; b = Math.Min(b, l.Length); return b > a ? l.Substring(a, b - a).Trim() : ""; }
+
+        static string ExplainApp(string name, string id, string cur, string av)
+        {
+            string n = name + " " + id;
+            string what;
+            if (Has(n, "chrome") || Has(n, "firefox") || Has(n, "edge") || Has(n, "brave") || Has(n, "opera"))
+                what = "דפדפן: זו התוכנה שהכי חשופה לאינטרנט, ולכן עדכון שלה כמעט תמיד כולל תיקוני אבטחה חשובים.";
+            else if (Has(n, "zoom") || Has(n, "teams") || Has(n, "discord") || Has(n, "telegram") || Has(n, "whatsapp"))
+                what = "תוכנת תקשורת: מתקנת תקלות אבטחה ובאגים בשיחות והודעות.";
+            else if (Has(n, "java") || Has(n, "python") || Has(n, "node") || Has(n, "git") || Has(n, "runtime"))
+                what = "רכיב שתוכנות אחרות נשענות עליו: עדכון מתקן אבטחה ויציבות.";
+            else if (Has(n, "adobe") || Has(n, "acrobat") || Has(n, "reader"))
+                what = "תוכנת מסמכים: גם קבצי PDF יכולים לנצל פרצות, ולכן כדאי לעדכן.";
+            else if (Has(n, "vlc") || Has(n, "spotify") || Has(n, "steam") || Has(n, "notepad") || Has(n, "7-zip") || Has(n, "winrar"))
+                what = "תוכנה יומיומית: בדרך כלל תיקוני באגים קטנים ולעיתים שיפור ביצועים.";
+            else
+                what = "גרסה חדשה של התוכנה: בדרך כלל תיקוני אבטחה, תיקוני באגים ולפעמים תכונות חדשות.";
+            return what + " הגרסה עולה מ-" + cur + " ל-" + av + ". מתעדכן בדרך כלל בלי הפעלה מחדש.";
+        }
+    }
+
+    public class RestartAdvice
+    {
+        public double UptimeDays;
+        public string Kind;            // laptop | desktop | server
+        public bool Weak;
+        public int RamGb, Cores;
+        public int ThresholdDays;      // 0 = no automatic suggestion
+        public bool Pending;
+        public bool FastStartup;
+        public bool NeedsRestart;
+        public string Headline = "";
+        public string Why = "";
+        public string Profile = "";
+    }
+
+    /// <summary>Decides whether a restart is worth recommending, tailored to the computer type.</summary>
+    public static class RestartAdvisor
+    {
+        [StructLayout(LayoutKind.Sequential)] struct SYSTEM_POWER_STATUS { public byte AC, Battery, Percent, Saver; public int Life, Full; }
+        [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS s);
+        [StructLayout(LayoutKind.Sequential)] struct MEMSTAT { public uint Len, Load; public ulong Total, Avail, PTotal, PAvail, VTotal, VAvail, Ext; }
+        [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MEMSTAT m);
+
+        public static RestartAdvice Get(UpdSettings s)
+        {
+            var a = new RestartAdvice();
+            a.UptimeDays = Environment.TickCount64 / 86400000.0;
+            a.Cores = Environment.ProcessorCount;
+            try { var m = new MEMSTAT { Len = (uint)Marshal.SizeOf(typeof(MEMSTAT)) }; if (GlobalMemoryStatusEx(ref m)) a.RamGb = (int)Math.Round(m.Total / 1073741824.0); } catch { }
+            bool battery = false;
+            try { SYSTEM_POWER_STATUS ps; if (GetSystemPowerStatus(out ps)) battery = ps.Battery != 128 && ps.Battery != 255; } catch { }
+            string pt = ""; try { using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\ProductOptions")) pt = k?.GetValue("ProductType") as string ?? ""; } catch { }
+            a.Kind = !pt.Equals("WinNT", StringComparison.OrdinalIgnoreCase) && pt != "" ? "server" : battery ? "laptop" : "desktop";
+            a.Weak = (a.RamGb > 0 && a.RamGb <= 8) || a.Cores <= 4;
+            try { using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power")) a.FastStartup = (k?.GetValue("HiberbootEnabled") as int?) == 1; } catch { }
+            a.Pending = KeyExists(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending")
+                        || KeyExists(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired");
+
+            int auto = a.Kind == "server" ? 0 : (a.Kind == "laptop" || a.Weak) ? 5 : 14;
+            a.ThresholdDays = s.RestartDays > 0 ? s.RestartDays : auto;
+            string days = a.UptimeDays.ToString("0.#");
+
+            a.Profile = "זוהה: " + (a.Kind == "laptop" ? "מחשב נייד" : a.Kind == "server" ? "שרת" : "מחשב נייח") + " · " + a.RamGb + "GB זיכרון · " + a.Cores + " ליבות" +
+                        (a.Weak && a.Kind != "server" ? " (מחשב צנוע, ולכן מומלץ לאתחל בתדירות גבוהה יותר)" : "") + "\n" +
+                        (a.Kind == "server" ? "בשרת לא מוצעת הפעלה מחדש אוטומטית: רק בחלון תחזוקה מתואם."
+                         : "המלצה: הפעלה מחדש לפחות כל " + a.ThresholdDays + " ימים" + (a.Kind == "laptop" ? ". נייד בדרך כלל נכנס לשינה במקום להיכבות, ולכן הזמן מצטבר בלי שמרגישים." : "."));
+
+            bool over = a.ThresholdDays > 0 && a.UptimeDays >= a.ThresholdDays;
+            a.NeedsRestart = (a.Pending || over) && a.Kind != "server";
+            if (a.Pending) a.Headline = "יש עדכון שממתין להפעלה מחדש (המחשב דולק " + days + " ימים)";
+            else if (over) a.Headline = "המחשב דולק " + days + " ימים ברצף, ומומלץ להפעיל מחדש";
+            else a.Headline = "המחשב דולק " + days + " ימים. אין צורך בהפעלה מחדש כרגע";
+
+            a.Why = "הפעלה מחדש מנקה זיכרון שתוכנות לא שחררו ומפיגה האטות, משלימה התקנת עדכוני אבטחה (עד אז הם לא פעילים), ומאפסת דרייברים ושירותים שנתקעו." +
+                    (a.FastStartup ? " שים לב: עם Fast Startup, כיבוי רגיל לא מאפס את המחשב, ורק 'הפעלה מחדש' (Restart) מאפסת באמת." : "");
+            return a;
+        }
+
+        static bool KeyExists(string path) { try { using (var k = Registry.LocalMachine.OpenSubKey(path)) return k != null; } catch { return false; } }
+    }
+}

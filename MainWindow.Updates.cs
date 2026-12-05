@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+
+namespace PCCenter
+{
+    /// <summary>Updates tab: daily read-only scan (Windows Update + winget), plain-language recommendations, restart advisor.</summary>
+    public partial class MainWindow
+    {
+        UpdSettings _upd = new UpdSettings();
+        UpdResult _updRes;
+        bool _updScanning, _updLoading, _restartPromptOpen;
+        DateTime _updStart = DateTime.Now;
+        const string LRM = "‎";
+
+        void InitUpdates()
+        {
+            _updLoading = true;
+            _upd = UpdateStore.LoadSettings();
+            UpdScanOn.IsChecked = _upd.ScanOn;
+            UpdTime.Text = _upd.ScanTime;
+            RestartPrompt.IsChecked = _upd.RestartPromptOn;
+            var opts = new (string, int)[] { ("אוטומטי לפי סוג המחשב", 0), ("3 ימים", 3), ("5 ימים", 5), ("7 ימים", 7), ("14 ימים", 14), ("30 ימים", 30) };
+            foreach (var o in opts) RestartDays.Items.Add(new ComboBoxItem { Content = o.Item1, Tag = o.Item2 });
+            RestartDays.SelectedIndex = Math.Max(0, Array.FindIndex(opts, o => o.Item2 == _upd.RestartDays));
+            _updLoading = false;
+
+            _updRes = UpdateStore.LoadCache();
+            RenderUpdates();
+            RefreshRestartCard();
+
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+            t.Tick += async (s, e) => { await UpdateTick(); };
+            t.Start();
+        }
+
+        async Task UpdateTick()
+        {
+            try
+            {
+                RefreshRestartCard();
+                var now = DateTime.Now;
+                if (_upd.ScanOn && !_updScanning && TryTime(_upd.ScanTime, out var tod) && now.TimeOfDay >= tod && _upd.LastScanDay.Date < now.Date)
+                    await RunUpdateScan();
+                if ((now - _updStart).TotalSeconds > 90) MaybePromptRestart();
+            }
+            catch { }
+        }
+
+        static bool TryTime(string s, out TimeSpan t) { return TimeSpan.TryParseExact((s ?? "").Trim(), new[] { "h\\:mm", "hh\\:mm" }, null, out t) && t < TimeSpan.FromHours(24); }
+
+        void OnUpdSettings(object sender, RoutedEventArgs e)
+        {
+            if (_updLoading) return;
+            if (!TryTime(UpdTime.Text, out var _)) { UpdTime.Text = _upd.ScanTime; }
+            _upd.ScanOn = UpdScanOn.IsChecked == true;
+            _upd.ScanTime = UpdTime.Text.Trim();
+            _upd.RestartPromptOn = RestartPrompt.IsChecked == true;
+            _upd.RestartDays = (RestartDays.SelectedItem as ComboBoxItem)?.Tag is int d ? d : 0;
+            UpdateStore.SaveSettings(_upd);
+            RefreshRestartCard();
+        }
+
+        async void OnUpdScan(object sender, RoutedEventArgs e) { await RunUpdateScan(); }
+
+        async Task RunUpdateScan()
+        {
+            if (_updScanning) return;
+            _updScanning = true; UpdScanBtn.IsEnabled = false;
+            UpdStatus.Text = "סורק עדכוני ווינדוס ותוכנות (עד כדקה)...";
+            try
+            {
+                var r = await Task.Run(() => UpdateScan.Run());
+                _updRes = r; UpdateStore.SaveCache(r);
+                _upd.LastScanDay = DateTime.Now.Date; UpdateStore.SaveSettings(_upd);
+                RenderUpdates();
+            }
+            catch (Exception ex) { UpdStatus.Text = "הסריקה נכשלה: " + ex.Message; }
+            finally { _updScanning = false; UpdScanBtn.IsEnabled = true; }
+        }
+
+        void RenderUpdates()
+        {
+            UpdList.Children.Clear();
+            if (_updRes == null) { UpdStatus.Text = "עדיין לא בוצעה סריקה. לחץ 'סרוק עכשיו'."; return; }
+            var r = _updRes;
+            string when = r.When.Date == DateTime.Today ? "היום " + r.When.ToString("HH:mm") : r.When.ToString("dd/MM HH:mm");
+            int imp = r.Items.Count(i => i.Importance == 0);
+            UpdStatus.Text = "סריקה אחרונה: " + LRM + when + " · " + (r.Items.Count == 0 ? "הכול מעודכן" : "נמצאו " + LRM + r.Items.Count + " עדכונים" + (imp > 0 ? " (" + LRM + imp + " חשובים)" : ""));
+            foreach (var err in new[] { r.WinError, r.AppError }.Where(x => !string.IsNullOrEmpty(x)))
+                UpdList.Children.Add(new TextBlock { Text = "⚠ " + err, Foreground = new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C)), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+            if (r.Items.Count == 0 && string.IsNullOrEmpty(r.WinError) && string.IsNullOrEmpty(r.AppError))
+                UpdList.Children.Add(new TextBlock { Text = "✓ אין עדכונים ממתינים.", Foreground = (Brush)FindResource("Accent"), Margin = new Thickness(0, 4, 0, 4) });
+            foreach (var it in r.Items.Take(_updShowAll ? int.MaxValue : 8)) UpdList.Children.Add(UpdRow(it));
+            if (r.Items.Count > 8)
+            {
+                var b = new Button { Content = _updShowAll ? "הצג פחות" : "הצג את כל " + LRM + r.Items.Count + " העדכונים", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                b.Click += (s, e) => { _updShowAll = !_updShowAll; RenderUpdates(); };
+                UpdList.Children.Add(b);
+            }
+        }
+        bool _updShowAll;
+
+        UIElement UpdRow(UpdItem it)
+        {
+            Color c = it.Importance == 0 ? Color.FromRgb(0xE5, 0x5B, 0x5B) : it.Importance == 1 ? Color.FromRgb(0xE7, 0xB2, 0x4C) : Color.FromRgb(0x8A, 0x90, 0xA0);
+            string lab = it.Importance == 0 ? "חשוב" : it.Importance == 1 ? "מומלץ" : "אופציונלי";
+            string kind = it.Kind == "app" ? "תוכנה" : it.Kind == "driver" ? "דרייבר" : "ווינדוס";
+            var g = new Grid { Margin = new Thickness(0, 6, 0, 6) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var badge = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0x30, c.R, c.G, c.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x80, c.R, c.G, c.B)), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 0),
+                Child = new TextBlock { Text = lab, FontSize = 12, Foreground = new SolidColorBrush(c) }
+            };
+            g.Children.Add(badge);
+            var sp = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
+            Grid.SetColumn(sp, 1);
+            sp.Children.Add(new TextBlock { Text = it.Title + (it.Kind == "app" ? "" : it.Kb != "" && !it.Title.Contains(it.Kb) ? "  (" + it.Kb + ")" : ""), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + LRM + it.Current + " ← " + LRM + it.Available : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
+            sp.Children.Add(new TextBlock { Text = it.Explain, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            if (it.Kind == "app")
+            {
+                string cmd = "winget upgrade --id " + it.Id;
+                var b = new Button { Content = "העתק פקודת עדכון", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                b.Click += (s, e) => { try { Clipboard.SetText(cmd); b.Content = "הועתק ✓"; } catch { } };
+                sp.Children.Add(b);
+            }
+            g.Children.Add(sp);
+            return new Border { BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Child = g };
+        }
+
+        void OnOpenWinUpdate(object sender, RoutedEventArgs e)
+        {
+            try { Process.Start(new ProcessStartInfo("ms-settings:windowsupdate") { UseShellExecute = true }); } catch { }
+        }
+
+        // ---------- restore point jump ----------
+
+        void OnJumpRestore(object sender, RoutedEventArgs e)
+        {
+            OpenTab("מתקדם");
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                DependencyObject d = RpCard; while (d != null && !(d is ScrollViewer)) d = VisualTreeHelper.GetParent(d);
+                if (d is ScrollViewer sv)
+                {
+                    sv.UpdateLayout();
+                    try { sv.ScrollToVerticalOffset(Math.Max(0, sv.VerticalOffset + RpCard.TransformToAncestor(sv).Transform(new Point(0, 0)).Y - 8)); } catch { RpCard.BringIntoView(); }
+                }
+                else RpCard.BringIntoView();
+                var br = new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C));
+                RpCard.BorderBrush = br; RpCard.BorderThickness = new Thickness(2);
+                var an = new DoubleAnimation(1, 0.15, TimeSpan.FromMilliseconds(450)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(5) };
+                an.Completed += (s, ev) => { RpCard.BorderThickness = new Thickness(0); };
+                br.BeginAnimation(Brush.OpacityProperty, an);
+                var ob = new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C));
+                BtnRpCreate.BorderBrush = ob;
+                var an2 = new DoubleAnimation(1, 0.2, TimeSpan.FromMilliseconds(450)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(5) };
+                an2.Completed += (s, ev) => { BtnRpCreate.ClearValue(Button.BorderBrushProperty); };
+                ob.BeginAnimation(Brush.OpacityProperty, an2);
+            }), DispatcherPriority.Loaded);
+        }
+
+        // ---------- restart advisor ----------
+
+        RestartAdvice _advice;
+
+        void RefreshRestartCard()
+        {
+            _advice = RestartAdvisor.Get(_upd);
+            RestartHead.Text = _advice.Headline;
+            RestartHead.Foreground = _advice.NeedsRestart ? new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C)) : (Brush)FindResource("Fg");
+            RestartWhy.Text = _advice.Why;
+            RestartProfile.Text = _advice.Profile;
+            RestartStatus.Text = _upd.SnoozeUntil > DateTime.Now ? "ההצעה הבאה אחרי " + LRM + _upd.SnoozeUntil.ToString("dd/MM HH:mm") + "." : "";
+        }
+
+        void MaybePromptRestart()
+        {
+            if (_restartPromptOpen || !_upd.RestartPromptOn || _advice == null || !_advice.NeedsRestart || _upd.SnoozeUntil > DateTime.Now) return;
+            _restartPromptOpen = true;
+            try { ShowRestartPrompt(); } finally { _restartPromptOpen = false; }
+        }
+
+        void Snooze(TimeSpan span) { _upd.SnoozeUntil = DateTime.Now + span; UpdateStore.SaveSettings(_upd); RefreshRestartCard(); }
+
+        void ShowRestartPrompt()
+        {
+            var w = new Window
+            {
+                Title = "הפעלה מחדש מומלצת", Width = 460, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                FlowDirection = FlowDirection.RightToLeft, Background = (Brush)FindResource("Bg"), Foreground = (Brush)FindResource("Fg"), Topmost = true, ResizeMode = ResizeMode.NoResize
+            };
+            WindowTheme.Apply(w);
+            var sp = new StackPanel { Margin = new Thickness(18) };
+            sp.Children.Add(new TextBlock { Text = _advice.Headline, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            sp.Children.Add(new TextBlock { Text = _advice.Why, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+            sp.Children.Add(new TextBlock { Text = _advice.Profile, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) });
+            var wp = new WrapPanel();
+            Button B(string t, Action a) { var b = new Button { Content = t, Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6) }; b.Click += (s, e) => { w.Close(); a(); }; wp.Children.Add(b); return b; }
+            B("הפעל מחדש עכשיו", () => OnRestartNow(null, null)).BorderBrush = (Brush)FindResource("Accent");
+            B("דחה שעה", () => Snooze(TimeSpan.FromHours(1)));
+            B("דחה לשעה...", () => OnRestartRemindAt(null, null));
+            B("לא עכשיו", () => Snooze(TimeSpan.FromHours(24)));
+            sp.Children.Add(wp);
+            w.Content = sp;
+            w.Closing += (s, e) => { if (_upd.SnoozeUntil <= DateTime.Now) Snooze(TimeSpan.FromHours(1)); };   // closing the window counts as "later"
+            w.ShowDialog();
+        }
+
+        void OnRestartNow(object sender, RoutedEventArgs e)
+        {
+            if (MessageBox.Show(this, "להפעיל את המחשב מחדש בעוד 30 שניות?\nשמור את העבודה לפני כן. אפשר לבטל עם 'בטל הפעלה מחדש מתוזמנת'.", "הפעלה מחדש", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            RestartStatus.Text = RunShutdown("/r /t 30 /c \"PC Center: הפעלה מחדש\"") ?? "המחשב יופעל מחדש בעוד 30 שניות.";
+        }
+
+        void OnRestartAt(object sender, RoutedEventArgs e)
+        {
+            if (!AskTime("הפעלה מחדש מתוזמנת", "באיזו שעה להפעיל מחדש? (HH:mm, אם השעה עברה היום, זה יהיה מחר)", out var at)) return;
+            int secs = (int)Math.Max(30, (at - DateTime.Now).TotalSeconds);
+            string err = RunShutdown("/r /t " + secs + " /c \"PC Center: הפעלה מחדש מתוזמנת\"");
+            RestartStatus.Text = err ?? "המחשב יופעל מחדש ב-" + LRM + at.ToString("dd/MM HH:mm") + ". ווינדוס תציג התראה לפני כן. אפשר לבטל כאן.";
+        }
+
+        void OnRestartCancel(object sender, RoutedEventArgs e)
+        {
+            string err = RunShutdown("/a");
+            RestartStatus.Text = err != null && err.Contains("1116") ? "אין הפעלה מחדש מתוזמנת." : err ?? "ההפעלה המחדש המתוזמנת בוטלה.";
+        }
+
+        void OnRestartSnooze1h(object sender, RoutedEventArgs e) { Snooze(TimeSpan.FromHours(1)); }
+
+        void OnRestartRemindAt(object sender, RoutedEventArgs e)
+        {
+            if (!AskTime("תזכורת להפעלה מחדש", "באיזו שעה להזכיר? (HH:mm, אם השעה עברה היום, זה יהיה מחר)", out var at)) return;
+            Snooze(at - DateTime.Now);
+        }
+
+        static string RunShutdown(string args)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo("shutdown.exe", args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+                using (var p = Process.Start(psi))
+                {
+                    string err = p.StandardError.ReadToEnd() + p.StandardOutput.ReadToEnd();
+                    p.WaitForExit(10000);
+                    if (p.ExitCode != 0) return p.ExitCode == 1116 ? "1116" : p.ExitCode == 1190 ? "כבר מתוזמנת הפעלה מחדש. בטל אותה קודם." : "הפעולה נכשלה: " + err.Trim();
+                }
+                return null;
+            }
+            catch (Exception ex) { return ex.Message; }
+        }
+
+        bool AskTime(string title, string text, out DateTime at)
+        {
+            at = DateTime.Now;
+            var w = new Window
+            {
+                Title = title, Width = 380, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this,
+                FlowDirection = FlowDirection.RightToLeft, Background = (Brush)FindResource("Bg"), Foreground = (Brush)FindResource("Fg"), ResizeMode = ResizeMode.NoResize
+            };
+            WindowTheme.Apply(w);
+            var sp = new StackPanel { Margin = new Thickness(16) };
+            sp.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
+            var tb = new TextBox { Text = DateTime.Now.AddHours(1).ToString("HH:mm"), Width = 80, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 4), MaxLength = 5 };
+            var err = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xE5, 0x5B, 0x5B)), FontSize = 12 };
+            sp.Children.Add(tb); sp.Children.Add(err);
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            var ok = new Button { Content = "אישור", Padding = new Thickness(16, 5, 16, 5), Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
+            var cancel = new Button { Content = "ביטול", Padding = new Thickness(16, 5, 16, 5), IsCancel = true };
+            DateTime res = at; bool good = false;
+            ok.Click += (s, e) =>
+            {
+                if (!TryTime(tb.Text, out var t)) { err.Text = "שעה לא תקינה. כתוב למשל 22:30"; return; }
+                res = DateTime.Today + t; if (res <= DateTime.Now.AddMinutes(1)) res = res.AddDays(1);
+                good = true; w.Close();
+            };
+            row.Children.Add(ok); row.Children.Add(cancel); sp.Children.Add(row);
+            w.Content = sp;
+            w.ShowDialog();
+            at = res;
+            return good;
+        }
+    }
+}

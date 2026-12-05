@@ -721,6 +721,65 @@
         </TabItem>
         </TabControl>
         </TabItem>
+        <TabItem Header="עדכונים">       <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">
+            <StackPanel>
+                <DockPanel>
+                    <Button x:Name="UpdScanBtn" DockPanel.Dock="Left" Content="סרוק עכשיו" Padding="14,6" Click="OnUpdScan" BorderBrush="#4CC38A"/>
+                    <TextBlock Text="סריקה יומית" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock x:Name="UpdStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,6"/>
+                <WrapPanel VerticalAlignment="Center">
+                    <CheckBox x:Name="UpdScanOn" Content="סרוק כל יום בשעה" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Margin="0,0,8,0" Checked="OnUpdSettings" Unchecked="OnUpdSettings"/>
+                    <TextBox x:Name="UpdTime" Width="60" Text="12:00" MaxLength="5" Margin="0,0,8,0" LostFocus="OnUpdSettings"/>
+                    <TextBlock Text="הסריקה רק בודקת ולא מתקינה כלום. אם המחשב היה כבוי בשעה הזאת, היא תרוץ כשיידלק." Foreground="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="המלצות" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <StackPanel x:Name="UpdList"/>
+                <WrapPanel Margin="0,8,0,0">
+                    <Button Content="פתח Windows Update" Padding="14,6" Margin="0,0,8,6" Click="OnOpenWinUpdate"/>
+                </WrapPanel>
+                <TextBlock Text="בשלב הזה הכלי ממליץ ומסביר. התקנה מתוזמנת, אימות אחרי עדכון והחזרה אוטומטית יתווספו בשלב הבא. עדכוני תוכנות אפשר להתקין בינתיים עם הפקודה שליד כל פריט."
+                           Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Left" Content="שמור נקודת שחזור" Padding="14,6" Click="OnJumpRestore"/>
+                    <TextBlock Text="נקודת שחזור לפני עדכון" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Text="נקודת שחזור מאפשרת להחזיר את ווינדוס למצב קודם אם עדכון הרס משהו. הכפתור מעביר אותך ללשונית 'מתקדם', למקום שבו יוצרים ומשחזרים נקודות, ומדגיש אותו כמה שניות."/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
+            <StackPanel>
+                <TextBlock Text="מנחה הפעלה מחדש" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock x:Name="RestartHead" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="RestartWhy" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                <TextBlock x:Name="RestartProfile" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                <WrapPanel>
+                    <Button Content="הפעל מחדש עכשיו" Padding="14,6" Margin="0,0,8,6" Click="OnRestartNow"/>
+                    <Button Content="קבע הפעלה מחדש לשעה..." Padding="14,6" Margin="0,0,8,6" Click="OnRestartAt"/>
+                    <Button Content="דחה שעה" Padding="14,6" Margin="0,0,8,6" Click="OnRestartSnooze1h"/>
+                    <Button Content="הזכר לי בשעה..." Padding="14,6" Margin="0,0,8,6" Click="OnRestartRemindAt"/>
+                    <Button x:Name="RestartCancelBtn" Content="בטל הפעלה מחדש מתוזמנת" Padding="14,6" Margin="0,0,8,6" Click="OnRestartCancel"/>
+                </WrapPanel>
+                <WrapPanel Margin="0,4,0,0">
+                    <CheckBox x:Name="RestartPrompt" Content="הצע לי הפעלה מחדש כשמומלץ" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Margin="0,0,14,0" Checked="OnUpdSettings" Unchecked="OnUpdSettings"/>
+                    <TextBlock Text="לפחות כל" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="RestartDays" Width="150" SelectionChanged="OnUpdSettings"/>
+                </WrapPanel>
+                <TextBlock x:Name="RestartStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
+        </StackPanel></ScrollViewer>
+        </TabItem>
         <TabItem Header="לוגים">         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,0" Padding="14">
             <StackPanel>
@@ -954,11 +1013,11 @@
                            Text="נשמרים ניטור הרשת, החיבורים השמורים וההעדפות. טוקנים וסיסמאות אף פעם לא נשמרים בגיבוי."/>
             </StackPanel>
         </Border>
-        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
+        <Border x:Name="RpCard" Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
             <StackPanel>
                 <TextBlock Text="פעולות" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <WrapPanel>
-                    <Button Content="צור נקודת שחזור" Padding="14,6" Margin="0,0,8,6" Click="OnRestorePoint"/>
+                    <Button x:Name="BtnRpCreate" Content="צור נקודת שחזור" Padding="14,6" Margin="0,0,8,6" Click="OnRestorePoint"/>
                     <Button Content="נקה Windows Temp" Padding="14,6" Margin="0,0,8,6" Click="OnWinTempHelper"/>
                     <Button Content="רענן רשימת נקודות שחזור" Padding="14,6" Margin="0,0,8,6" Click="OnRpRefresh"/>
                     <Button Content="פתח שחזור מערכת של ווינדוס" Padding="14,6" Margin="0,0,8,6" Click="OnRestoreWizard"/>

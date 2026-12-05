@@ -110,7 +110,7 @@ namespace PCCenter
                                     if (string.IsNullOrEmpty(p)) continue;
                                     string exe = StartupManager.ExtractExe(p);
                                     if (SurelyMissing(p, exe))
-                                        rows.Add(new RegRow { Kind = "App path", Key = RegAppPaths + "\\" + sn, Detail = exe, Hklm = true, View = 64, Selected = false });
+                                        rows.Add(new RegRow { Kind = "App path", Key = RegAppPaths + "\\" + sn, Detail = sn + " -> " + p, Hklm = true, View = 64, Selected = false });
                                 }
                             }
                             catch { }

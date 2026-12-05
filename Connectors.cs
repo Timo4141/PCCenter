@@ -102,9 +102,30 @@ namespace PCCenter
                 }
                 return null;
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex) { return NetErr.Friendly(ex, s.MqttHost + ":" + s.MqttPort); }
         }
     }
+    public static class NetErr
+    {
+        /// <summary>Plain-language reason for a failed connection attempt.</summary>
+        public static string Friendly(Exception ex, string where)
+        {
+            for (var e = ex; e != null; e = e.InnerException)
+            {
+                if (e is SocketException se)
+                {
+                    if (se.SocketErrorCode == SocketError.ConnectionRefused) return "החיבור נדחה: אף שירות לא מאזין ב-" + where + ". בדוק כתובת, פורט ושהשרת פועל.";
+                    if (se.SocketErrorCode == SocketError.HostNotFound || se.SocketErrorCode == SocketError.NoData) return "הכתובת לא נמצאה (" + where + ").";
+                    if (se.SocketErrorCode == SocketError.TimedOut) return "אין תגובה מ-" + where + " (נגמר הזמן). ייתכן שחומת אש חוסמת.";
+                    if (se.SocketErrorCode == SocketError.NetworkUnreachable || se.SocketErrorCode == SocketError.HostUnreachable) return "אין דרך להגיע ל-" + where + " מהרשת הנוכחית.";
+                }
+                if (e is System.Security.Authentication.AuthenticationException) return "אימות TLS נכשל: התעודה של השרת לא תקינה או לא מהימנה.";
+                if (e is TimeoutException || e is TaskCanceledException) return "אין תגובה מ-" + where + " (נגמר הזמן).";
+            }
+            return ex.Message;
+        }
+    }
+
 
     public static class Webhook
     {
@@ -138,7 +159,7 @@ namespace PCCenter
                 var r = await Http.SendAsync(req);
                 return r.IsSuccessStatusCode ? null : "השרת החזיר " + (int)r.StatusCode;
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex) { return NetErr.Friendly(ex, new Uri(url).Authority); }
         }
     }
 
@@ -162,7 +183,7 @@ namespace PCCenter
                     using (var u = new UdpClient()) await u.SendAsync(data, data.Length, s.SyslogHost, s.SyslogPort);
                 return null;
             }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex) { return NetErr.Friendly(ex, s.SyslogHost + ":" + s.SyslogPort); }
         }
     }
 }

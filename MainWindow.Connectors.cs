@@ -91,7 +91,7 @@ namespace PCCenter
             var res = new List<string>();
             if (_cs.MqttOn) res.Add("MQTT: " + (await SendMqtt() ?? "נשלח"));
             if (_cs.WebhookOn) res.Add("Webhook: " + (await SendHook() ?? "נשלח"));
-            if (_cs.SyslogOn) res.Add("Syslog: " + (await SendSyslog(false) ?? "נשלח"));
+            if (_cs.SyslogOn) res.Add("Syslog: " + (await SendSyslog(false) ?? (_cs.SyslogTcp ? "נשלח" : "נשלח (UDP לא מאשר קבלה)")));
             OutStatus.Text = res.Count == 0 ? "לא סומן אף חיבור." : string.Join("  ·  ", res) + "  (לא נשמר. לחץ שמור כדי להפעיל.)";
         }
 

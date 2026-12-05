@@ -241,12 +241,21 @@ namespace PCCenter
         void ShowWidget()
         {
             if (_widget != null) { BuildWidgetRows(); return; }
+            var hdr = new DockPanel { Margin = new Thickness(0, 0, 0, 2), LastChildFill = true };
+            Func<string, string, string, TextBlock> hbtn = (txt, tag, tip) => new TextBlock { Text = txt, Tag = tag, ToolTip = tip, Cursor = Cursors.Hand, FontSize = 14, Foreground = (Brush)FindResource("Dim"), Padding = new Thickness(6, 0, 6, 2), Background = Brushes.Transparent };
+            var bClose = hbtn("✕", "act:close", "סגור ווידג׳ט"); DockPanel.SetDock(bClose, Dock.Left);
+            var bOpen = hbtn("↗", "act:open", "פתח את PC Center"); DockPanel.SetDock(bOpen, Dock.Left);
+            bClose.MouseEnter += (s, e) => bClose.Foreground = new SolidColorBrush(Color.FromRgb(0xE5, 0x5B, 0x5B));
+            bClose.MouseLeave += (s, e) => bClose.Foreground = (Brush)FindResource("Dim");
+            hdr.Children.Add(bClose); hdr.Children.Add(bOpen);
+            hdr.Children.Add(new TextBlock { Text = "PC Center", Foreground = (Brush)FindResource("Dim"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
             _widgetRows = new StackPanel();
+            var wroot = new StackPanel(); wroot.Children.Add(hdr); wroot.Children.Add(_widgetRows);
             var border = new Border
             {
                 Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x16, 0x19, 0x20)), CornerRadius = new CornerRadius(10),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x2F, 0x3A)), BorderThickness = new Thickness(1),
-                Padding = new Thickness(12, 8, 12, 8), Child = _widgetRows
+                Padding = new Thickness(12, 8, 12, 8), Child = wroot
             };
             _widget = new Window
             {
@@ -265,12 +274,14 @@ namespace PCCenter
                 var start = _widget.PointToScreen(e.GetPosition(_widget));
                 string tab = null;
                 for (DependencyObject d = e.OriginalSource as DependencyObject; d != null; d = (d as FrameworkElement)?.Parent ?? System.Windows.Media.VisualTreeHelper.GetParent(d))
-                    if (d is FrameworkElement fe && fe.Tag is string tg && tg.StartsWith("tab:")) { tab = tg.Substring(4); break; }
+                    if (d is FrameworkElement fe && fe.Tag is string tg && (tg.StartsWith("tab:") || tg.StartsWith("act:"))) { tab = tg; break; }
                 double l0 = _widget.Left, t0 = _widget.Top;
                 try { _widget.DragMove(); } catch { }
                 bool moved = Math.Abs(_widget.Left - l0) > 3 || Math.Abs(_widget.Top - t0) > 3;
                 if (moved) { _adv.WidgetLeft = _widget.Left; _adv.WidgetTop = _widget.Top; SaveAdv(); }
-                else if (tab != null) OpenTab(tab);
+                else if (tab == "act:close") WidgetOn.IsChecked = false;
+                else if (tab == "act:open") OpenTab("סקירה");
+                else if (tab != null) OpenTab(tab.Substring(4));
             };
             var menu = new ContextMenu();
             var open = new MenuItem { Header = "פתח את PC Center" };

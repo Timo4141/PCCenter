@@ -10,8 +10,6 @@ namespace PCCenter
     public static class LogTools
     {
         static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        public static string PcWatchLogs => Path.Combine(Local, "PCWatch", "logs");
-        public static string ModeLog => Path.Combine(Local, "PCModes", "mode.log");
         public static string ExportDir => Path.Combine(Local, "PCCenter", "exports");
 
         public static void OpenFolder(string dir)
@@ -25,17 +23,13 @@ namespace PCCenter
             if (File.Exists(path)) Process.Start(new ProcessStartInfo("notepad.exe", "\"" + path + "\"") { UseShellExecute = true });
         }
 
-        /// <summary>Zips PCWatch logs, the mode log and the last 14 days of crash / unexpected-reboot events.</summary>
+        /// <summary>Zips the last 14 days of crash / unexpected-reboot events and basic system info.</summary>
         public static string ExportBundle()
         {
             Directory.CreateDirectory(ExportDir);
             string zipPath = Path.Combine(ExportDir, "logs-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip");
             using (var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
             {
-                if (Directory.Exists(PcWatchLogs))
-                    foreach (var f in Directory.GetFiles(PcWatchLogs))
-                        AddShared(zip, f, "PCWatch/" + Path.GetFileName(f));
-                if (File.Exists(ModeLog)) AddShared(zip, ModeLog, "mode.log");
 
                 AddText(zip, "crash-events.txt",
                     Events("Application", "*[System[(EventID=1000 or EventID=1001 or EventID=1002) and TimeCreated[timediff(@SystemTime) <= 1209600000]]]", 60));

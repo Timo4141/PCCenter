@@ -38,3 +38,9 @@ Group Policy templates and a reporting script are in [`enterprise/`](enterprise/
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Security notes
+
+- Update integrity is checked with a SHA-256 file published on the same GitHub release. It protects against corrupted downloads, not against a compromised release or GitHub account.
+- The app installs per user (no admin). A process running as you can replace the installed files; this is the usual limit of per-user installs. Avoid running other untrusted software as the same user.
+- Report vulnerabilities privately via GitHub Security Advisories, not public issues.

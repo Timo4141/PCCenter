@@ -19,3 +19,5 @@ PC Center is managed from the outside; there is no cloud account to connect. Int
 | DisableOutbound | MQTT / webhook / syslog / Prometheus blocked |
 | DisableElevation | elevated helper (SUPER POWER) blocked |
 | DisableSettingsExport | settings export/import blocked |
+
+> **Security note:** `Get-PCCenterReport.ps1` and `Detect-PCCenter.ps1` target the per-user install in `%LOCALAPPDATA%\Programs\PCCenter`. Run them in the user context only. Do not run them as SYSTEM against a user profile: that user can replace the exe. For SYSTEM-level use, deploy PC Center to a protected folder (for example Program Files) and edit the path in the script.

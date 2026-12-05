@@ -930,8 +930,6 @@
                 <TextBlock Text="Logs and export" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
                 <WrapPanel>
                     <Button Content="Export log bundle (zip)" Padding="14,6" Margin="0,0,8,6" Click="OnExportLogs" BorderBrush="#4CC38A"/>
-                    <Button Content="Open PCWatch logs folder" Padding="14,6" Margin="0,0,8,6" Click="OnOpenPcWatch"/>
-                    <Button Content="Open mode-switch log" Padding="14,6" Margin="0,0,8,6" Click="OnOpenModeLog"/>
                 </WrapPanel>
                 <TextBlock x:Name="LogStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
                            Text="The bundle includes logs, crashes (14 days), unexpected shutdowns and system details. You can send it for analysis."/>

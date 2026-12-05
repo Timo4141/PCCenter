@@ -194,16 +194,6 @@ namespace PCCenter
         public void ShowAbout() { new AboutWindow { Owner = IsVisible ? this : null }.ShowDialog(); }
 
 
-        void OnOpenPcWatch(object sender, RoutedEventArgs e)
-        {
-            try { LogTools.OpenFolder(LogTools.PcWatchLogs); } catch (Exception ex) { LogStatus.Text = "Error: " + ex.Message; }
-        }
-
-        void OnOpenModeLog(object sender, RoutedEventArgs e)
-        {
-            try { LogTools.OpenFile(LogTools.ModeLog); } catch (Exception ex) { LogStatus.Text = "Error: " + ex.Message; }
-        }
-
         async void OnExportLogs(object sender, RoutedEventArgs e)
         {
             var btn = (Button)sender;

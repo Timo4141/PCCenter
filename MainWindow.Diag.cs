@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using Microsoft.Win32;
+
+namespace PCCenter
+{
+    public class CrashRow
+    {
+        public string Name { get; set; }
+        public string CountText { get; set; }
+    }
+
+    public partial class MainWindow
+    {
+        string _diagZip;
+
+        async void OnDiagLoad(object sender, RoutedEventArgs e)
+        {
+            DiagStatus.Text = "מחפש תוכנות שקרסו ב-14 הימים האחרונים...";
+            var list = await Task.Run(() => DiagTools.CrashedApps(14));
+            CrashList.ItemsSource = list.Select(k => new CrashRow { Name = k.Key, CountText = "‎" + k.Value + " קריסות" }).ToList();
+            DiagStatus.Text = list.Count == 0 ? "לא נמצאו קריסות של תוכנות. אפשר לבחור תוכנה ידנית דרך סייר הקבצים." : "בחר תוכנה לבדיקה, או בחר ידנית.";
+        }
+
+        void OnDiagPick(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog { Title = "בחר תוכנה לבדיקה", Filter = "תוכניות (exe)|*.exe|הכל|*.*" };
+            if (dlg.ShowDialog(this) == true) BuildDiag(Path.GetFileName(dlg.FileName), dlg.FileName);
+        }
+
+        void OnDiagCheck(object sender, RoutedEventArgs e)
+        {
+            var name = ((System.Windows.Controls.Button)sender).Tag as string;
+            if (!string.IsNullOrEmpty(name)) BuildDiag(name, null);
+        }
+
+        async void BuildDiag(string name, string path)
+        {
+            DiagActions.Visibility = Visibility.Collapsed; DiagFiles.Text = "";
+            DiagStatus.Text = "אוסף נתונים על " + name + "...";
+            try
+            {
+                string zip = await Task.Run(() => DiagTools.Build(name, path, 14));
+                _diagZip = zip;
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine("הקובץ שייווצר: " + Path.GetFileName(zip) + "  (‎" + (new FileInfo(zip).Length / 1024) + " KB)");
+                sb.AppendLine("תוכן החבילה:");
+                using (var z = ZipFile.OpenRead(zip))
+                    foreach (var en in z.Entries) sb.AppendLine("   " + en.Name + "  (‎" + (en.Length / 1024.0).ToString("0.0") + " KB)");
+                sb.AppendLine("לא נאספו: סיסמאות, דמפים של זיכרון, LSASS, יומן אבטחה, שורות פקודה. טקסט שנראה כמו סיסמה או מפתח מוסתר.");
+                DiagFiles.Text = sb.ToString().TrimEnd();
+                DiagActions.Visibility = Visibility.Visible;
+                DiagStatus.Text = "החבילה מוכנה. שום דבר לא נשלח. בחר לאן לייצא.";
+            }
+            catch (Exception ex) { DiagStatus.Text = "יצירת החבילה נכשלה: " + ex.Message; }
+        }
+
+        bool ConfirmDiag(string where)
+        {
+            string files;
+            using (var z = ZipFile.OpenRead(_diagZip)) files = string.Join("\n", z.Entries.Select(x => " - " + x.Name));
+            return MessageBox.Show(this, "לשלוח ל-" + where + " את החבילה הזאת?\n\n" + Path.GetFileName(_diagZip) + "\n" + files +
+                "\n\nהחבילה לא נשלחת אוטומטית: היא רק נפתחת או מועתקת, ואתה שולח בעצמך.", "ייצוא חבילת בדיקה", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        }
+
+        void RevealZip() { try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + _diagZip + "\""); } catch { } }
+
+        void OnDiagFolder(object sender, RoutedEventArgs e) { if (_diagZip != null) RevealZip(); }
+
+        void OnDiagClaude(object sender, RoutedEventArgs e)
+        {
+            if (_diagZip == null || !ConfirmDiag("Claude (או AI אחר)")) return;
+            try
+            {
+                var c = new StringCollection(); c.Add(_diagZip);
+                Clipboard.SetFileDropList(c);
+                bool opened = false;
+                try
+                {
+                    using (var k = Registry.ClassesRoot.OpenSubKey("claude"))
+                        if (k != null) { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("claude://") { UseShellExecute = true }); opened = true; }
+                }
+                catch { }
+                if (!opened) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://claude.ai/new") { UseShellExecute = true });
+                RevealZip();
+                DiagStatus.Text = "הקובץ הועתק ללוח. בחלון ה-AI הדבק (Ctrl+V) כדי לצרף אותו. התיקייה נפתחה למקרה שצריך לגרור.";
+            }
+            catch (Exception ex) { DiagStatus.Text = "הייצוא נכשל: " + ex.Message; }
+        }
+
+        void OnDiagOutlook(object sender, RoutedEventArgs e)
+        {
+            if (_diagZip == null || !ConfirmDiag("Outlook")) return;
+            try
+            {
+                var t = Type.GetTypeFromProgID("Outlook.Application");
+                if (t == null) { DiagStatus.Text = "Outlook הקלאסי לא מותקן. השתמש ב-Gmail או ב'Outlook חדש / אחר'."; return; }
+                dynamic app = Activator.CreateInstance(t);
+                dynamic mail = app.CreateItem(0);
+                mail.Subject = "בדיקת תקלה - " + Path.GetFileNameWithoutExtension(_diagZip);
+                mail.Body = "מצורפת חבילת בדיקה שנוצרה על ידי PC Center.";
+                mail.Attachments.Add(_diagZip);
+                mail.Display();       // opens a draft only; the user sends it
+                DiagStatus.Text = "נפתחה טיוטה ב-Outlook עם הקובץ מצורף. כתוב נמען ושלח בעצמך.";
+            }
+            catch (Exception ex) { DiagStatus.Text = "לא הצלחתי לפתוח את Outlook: " + ex.Message; }
+        }
+
+        void OnDiagGmail(object sender, RoutedEventArgs e)
+        {
+            if (_diagZip == null || !ConfirmDiag("Gmail")) return;
+            string su = Uri.EscapeDataString("בדיקת תקלה - PC Center");
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://mail.google.com/mail/?view=cm&fs=1&su=" + su) { UseShellExecute = true });
+            RevealZip();
+            DiagStatus.Text = "נפתחה כתיבת מייל ב-Gmail ותיקיית הקובץ. גרור את ה-ZIP לחלון המייל ושלח בעצמך.";
+        }
+
+        void OnDiagMailto(object sender, RoutedEventArgs e)
+        {
+            if (_diagZip == null || !ConfirmDiag("תוכנת המייל")) return;
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mailto:?subject=" + Uri.EscapeDataString("בדיקת תקלה - PC Center")) { UseShellExecute = true });
+                RevealZip();
+                DiagStatus.Text = "נפתחה כתיבת מייל ותיקיית הקובץ. גרור את ה-ZIP למייל ושלח בעצמך.";
+            }
+            catch (Exception ex) { DiagStatus.Text = "לא נמצאה תוכנת מייל: " + ex.Message; }
+        }
+    }
+}

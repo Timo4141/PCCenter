@@ -234,6 +234,7 @@ namespace PCCenter
                 var bad = rec.Items.Where(i => !i.Ok).ToList();
                 InstStatus.Text = "Finished: " + okCount + " of " + rec.Items.Count + " installed" + (rec.RpMade ? " (restore point saved)" : "") + "." +
                                   (bad.Count > 0 ? "\nNot installed: " + string.Join("; ", bad.Select(b => b.Title + (b.Note != "" ? " (" + b.Note + ")" : ""))) : "") +
+                                  (bad.Any(b => b.Kind == "app") ? "\nTo update " + string.Join(", ", bad.Where(b => b.Kind == "app").Select(b => b.Title)) + ": open the app itself and update from inside it (usually Help, About, or Settings, then 'Check for updates'), or download the latest version from the vendor's website." : "") +
                                   (bad.Any(b => b.Kind == "app") && UpdateScan.AdminProtection() ? "\nAdministrator protection of Windows 11 is on, and some installers do not support it. You can update them manually, or turn it off in Windows Settings under Privacy & security." : "");
 
                 await RunUpdateScan();

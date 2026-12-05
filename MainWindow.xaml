@@ -244,6 +244,160 @@
         </Border>
         </StackPanel></ScrollViewer>
         </TabItem>
+        <TabItem Header="ניקיון">         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="קבצים זמניים" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <Border Background="#2A2113" BorderBrush="#E7B24C" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
+                    <TextBlock Foreground="#E7B24C" FontSize="12" TextWrapping="Wrap"
+                               Text="שים לב: המחיקה סופית ואינה עוברת לסל המחזור. קודם סורקים ורואים כמה מקום כל קטגוריה תפנה, ורק אז מסמנים. כברירת מחדל שום דבר לא מסומן."/>
+                </Border>
+                <ItemsControl x:Name="TempList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,5">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <CheckBox IsChecked="{Binding Checked, Mode=TwoWay}" Content="{Binding Title}" Foreground="{StaticResource Fg}"/>
+                                    <TextBlock Text="{Binding Desc}" Foreground="{StaticResource Dim}" FontSize="11" Margin="22,2,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding SizeText}" Foreground="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <WrapPanel Margin="0,8,0,0">
+                    <Button x:Name="BtnTempScan" Content="סרוק" Padding="14,6" Margin="0,0,8,0" Click="OnTempScan" BorderBrush="#4CC38A"/>
+                    <Button x:Name="BtnTempClean" Content="נקה נבחרים" Padding="14,6" Click="OnTempClean" IsEnabled="False"/>
+                </WrapPanel>
+                <TextBlock x:Name="TempStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Text="לחץ 'סרוק' כדי לראות כמה מקום אפשר לפנות."/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="קבצים גדולים" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <DockPanel LastChildFill="False" Margin="0,0,0,8">
+                    <Button x:Name="BtnBigScan" DockPanel.Dock="Left" Content="סרוק קבצים גדולים" Padding="14,6" Click="OnBigScan" BorderBrush="#4CC38A"/>
+                    <TextBox x:Name="BigMin" DockPanel.Dock="Left" Text="200" Width="60" Height="28" Margin="12,0,6,0" VerticalContentAlignment="Center" FlowDirection="LeftToRight"/>
+                    <TextBlock DockPanel.Dock="Left" Text="MB לפחות" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <WrapPanel Margin="0,0,0,6">
+                    <Button x:Name="CatAll" Tag="all" Content="הכל" Padding="12,4" Margin="0,0,6,0" Click="OnBigCat"/>
+                    <Button x:Name="CatVideo" Tag="video" Content="וידאו" Padding="12,4" Margin="0,0,6,0" Click="OnBigCat"/>
+                    <Button x:Name="CatImage" Tag="image" Content="תמונות" Padding="12,4" Margin="0,0,6,0" Click="OnBigCat"/>
+                    <Button x:Name="CatOffice" Tag="office" Content="משרד ו-PDF" Padding="12,4" Margin="0,0,6,0" Click="OnBigCat"/>
+                    <Button x:Name="CatSystem" Tag="system" Content="מערכת (לצפייה בלבד)" Padding="12,4" Margin="0,0,6,0" Click="OnBigCat"/>
+                    <Button x:Name="CatOther" Tag="other" Content="אחר" Padding="12,4" Margin="0,0,6,0" Click="OnBigCat"/>
+                </WrapPanel>
+                <TextBlock x:Name="BigCount" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,0,0,4"/>
+                <ItemsControl x:Name="BigList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="0,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="80"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                        <TextBlock Text="{Binding Dir}" Foreground="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding SizeText}" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="תיקייה" Tag="{Binding}" Padding="10,3" Margin="0,0,6,0" Click="OnBigOpen"/>
+                                        <Button Content="מחק לסל" Tag="{Binding}" Padding="10,3" Click="OnBigDelete" Visibility="{Binding DelVis}"/>
+                                        <TextBlock Text="לצפייה בלבד" Foreground="{StaticResource Dim}" FontSize="11" VerticalAlignment="Center" Visibility="{Binding ViewVis}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="BigStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Text="הסריקה עוברת על כל הכוננים הקבועים. מחיקה מעבירה לסל המחזור. קבצי מערכת מוצגים לצפייה בלבד."/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
+            <StackPanel>
+                <TextBlock Text="רג'יסטרי" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock x:Name="RegLocked" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"
+                           Text="🔒 ניקוי רג'יסטרי זמין רק כשהתוכנה רצה עם הרשאות מנהל (יתאפשר בלשונית 'מתקדם'). שינויי רג'יסטרי מסוכנים, ולכן זה לא פעיל כברירת מחדל."/>
+                <StackPanel x:Name="RegPanel" Visibility="Collapsed">
+                    <Button x:Name="BtnRegScan" Content="סרוק רג'יסטרי" Padding="14,6" HorizontalAlignment="Left" Click="OnRegScan" BorderBrush="#4CC38A"/>
+                    <ItemsControl x:Name="RegList" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,4">
+                                    <TextBlock Text="{Binding Kind}" FontSize="12"/>
+                                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="RegStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="הסריקה בודקת רשומות של תוכנות שהוסרו ונתיבי יישומים שבורים. ללא מחיקה."/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        </StackPanel></ScrollViewer>
+        </TabItem>
+        <TabItem Header="הפעלה">         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="תוכנות שעולות עם ווינדוס" FontSize="15" FontWeight="SemiBold"/>
+                <TextBlock x:Name="StartupCount" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,2,0,8"/>
+                <ItemsControl x:Name="StartupList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="0,7">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding Enabled, Mode=OneWay}" Click="OnStartupToggle" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="פעיל / כבוי"/>
+                                    <StackPanel Grid.Column="1">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="קובץ חסר" Foreground="#E5484D" FontSize="11" Margin="8,2,0,0" Visibility="{Binding MissingVis}"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Command}" Foreground="{StaticResource Dim}" FontSize="11" TextTrimming="CharacterEllipsis" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                        <TextBlock Text="{Binding Source}" Foreground="{StaticResource Dim}" FontSize="11"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="מיקום" Tag="{Binding}" Padding="10,3" Margin="0,0,6,0" Click="OnStartupOpenFolder"/>
+                                        <Button Content="מחק" Tag="{Binding}" Padding="10,3" Click="OnStartupDelete"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="StartupStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Text="הצ'קבוקס מכבה/מפעיל. 'מחק' מסיר את ההפעלה האוטומטית (התוכנה נשארת) ושומר גיבוי. פריטי מערכת דורשים הרשאות מנהל."/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
+            <StackPanel>
+                <TextBlock Text="הוספת תוכנה" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <Border x:Name="StartupDrop" AllowDrop="True" DragOver="OnStartupDragOver" Drop="OnStartupDrop" Background="#1B1D26"
+                        BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="גרור לכאן קובץ הפעלה (exe, bat, cmd או קיצור דרך)" HorizontalAlignment="Center" Foreground="{StaticResource Dim}"/>
+                        <Button Content="או בחר דרך סייר הקבצים..." Padding="14,6" Margin="0,8,0,0" HorizontalAlignment="Center" Click="OnStartupBrowse" BorderBrush="#4CC38A"/>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="התוספת היא למשתמש הנוכחי בלבד ולא דורשת הרשאות מנהל. מתבקש אישור לפני ההוספה." Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+        </StackPanel></ScrollViewer>
+        </TabItem>
         <TabItem Header="רשת">
         <TabControl>
         <TabItem Header="מהירות">

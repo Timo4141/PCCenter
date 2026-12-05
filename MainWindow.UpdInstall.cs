@@ -29,8 +29,37 @@ namespace PCCenter
             _ = LoadHist();
         }
 
+        // ---------- progress panel ----------
+        int _stepsDone, _stepsTotal = 1;
+
+        void ProgStart(int total)
+        {
+            _stepsDone = 0; _stepsTotal = Math.Max(1, total);
+            InstProgPanel.Visibility = Visibility.Visible; InstLog.Children.Clear(); ProgSet("מתחיל...", 0);
+        }
+        void ProgSet(string step, double fraction)
+        {
+            int pct = (int)Math.Round(100 * Math.Max(0, Math.Min(1, fraction)));
+            InstStep.Text = step; InstBar.Value = pct; InstPct.Text = LRM + pct + "%";
+        }
+        void ProgDone(int n, string step) { _stepsDone += n; ProgSet(step, (double)_stepsDone / _stepsTotal); }
+        void ProgLog(string text, Color c)
+        {
+            InstProgPanel.Visibility = Visibility.Visible;
+            InstLog.Children.Add(new TextBlock { Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(c), Margin = new Thickness(0, 1, 0, 1) });
+        }
+
+        void UpdateSelUi()
+        {
+            int n = Selected().Count, all = _updRes?.Items.Count ?? 0;
+            bool every = all > 0 && n == all;
+            BtnInstallNow.Content = n == 0 ? "התקן עכשיו (לא נבחר כלום)" : every ? "התקן הכל עכשיו" : "התקן " + LRM + n + " נבחרים עכשיו";
+            BtnInstallAt.Content = "קבע זמן להתקנה" + (n == 0 ? "..." : every ? " (הכל)..." : " (" + LRM + n + ")...");
+        }
+
         void UpdateSchedUi()
         {
+            UpdateSelUi();
             BtnInstallCancel.IsEnabled = _upd.SchedAt > DateTime.MinValue;
             BtnInstallNow.IsEnabled = BtnInstallAt.IsEnabled = !_installing;
             if (!_installing && _upd.SchedAt > DateTime.MinValue)
@@ -121,23 +150,27 @@ namespace PCCenter
             bool hadElev = Elevation.Active && !scheduled;
             try
             {
+                ProgStart((_upd.RestorePointFirst ? 1 : 0) + items.Count);
+                ProgSet("ממתין לאישור הרשאות (UAC)...", 0);
                 string err = await EnsureElev(240);
-                if (err != null) { InstStatus.Text = err; return; }
+                if (err != null) { InstStatus.Text = err; ProgLog("✗ " + err, Red); return; }
 
                 var rec = new InstRec { When = DateTime.Now };
                 if (_upd.RestorePointFirst)
                 {
                     InstStatus.Text = "יוצר נקודת שחזור לפני ההתקנה...";
+                    ProgSet("יוצר נקודת שחזור...", 0);
                     var r = (await Elevation.Send("RESTORE")).Split('|');
                     string why = r.Length > 1 ? r[1] : "";
-                    if (r[0] == "OK") rec.RpMade = true;
-                    else if (why == "THROTTLE") rec.RpMade = true;     // Windows allows one per 24h; the recent one stays valid
+                    if (r[0] == "OK") { rec.RpMade = true; ProgDone(1, "נקודת שחזור נשמרה"); ProgLog("✓ נקודת שחזור נשמרה", Green); }
+                    else if (why == "THROTTLE") { rec.RpMade = true; ProgDone(1, "נקודת שחזור קיימת"); ProgLog("✓ נקודת שחזור מהיממה האחרונה תשמש", Green); }     // Windows allows one per 24h
                     else
                     {
                         string txt = why == "DISABLED" ? "הגנת המערכת כבויה בכונן C:, ולכן אין אפשרות ליצור נקודת שחזור" : "לא הצלחתי ליצור נקודת שחזור";
                         if (scheduled) { InstStatus.Text = txt + ". ההתקנה המתוזמנת בוטלה כדי לא להתקין בלי רשת ביטחון."; return; }
                         if (MessageBox.Show(this, txt + ".\nלהמשיך להתקין בלי נקודת שחזור?", "נקודת שחזור", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-                        { InstStatus.Text = "ההתקנה בוטלה."; return; }
+                        { InstStatus.Text = "ההתקנה בוטלה."; ProgLog("ההתקנה בוטלה", Amber); return; }
+                        ProgDone(1, "ממשיך בלי נקודת שחזור"); ProgLog("⚠ " + txt, Amber);
                     }
                 }
 
@@ -146,6 +179,7 @@ namespace PCCenter
                 {
                     InstStatus.Text = "מוריד ומתקין " + LRM + wins.Count + " עדכוני ווינדוס (עשוי לקחת כמה דקות)...";
                     string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join(",", wins.Select(w => w.Uid))));
+                    ProgSet("מוריד ומתקין " + LRM + wins.Count + " עדכוני ווינדוס (כמה דקות)...", (double)_stepsDone / _stepsTotal);
                     var r = (await Elevation.Send("WUINSTALL|" + b64)).Split(new[] { '|' }, 3);
                     if (r[0] != "OK")
                         foreach (var w in wins) rec.Items.Add(new InstItem { Key = w.Uid, Title = w.Title, Kind = w.Kind, Kb = w.Kb, Ok = false, Note = r.Length > 1 ? r[1] : "נכשל" });
@@ -164,16 +198,23 @@ namespace PCCenter
                     }
                 }
 
+                foreach (var it in rec.Items) ProgLog((it.Ok ? "✓ " : "✗ ") + it.Title + (it.Ok || it.Note == "" ? "" : " (" + it.Note + ")"), it.Ok ? Green : Red);
+                if (wins.Count > 0) ProgDone(wins.Count, "עדכוני ווינדוס הסתיימו");
+
                 var apps = items.Where(i => i.Kind == "app").ToList();
                 for (int n = 0; n < apps.Count; n++)
                 {
                     var a = apps[n];
                     InstStatus.Text = "מעדכן תוכנה " + LRM + (n + 1) + "/" + apps.Count + ": " + a.Title + "...";
+                    ProgSet("מעדכן " + a.Title + " (" + LRM + (n + 1) + "/" + LRM + apps.Count + ")...", (double)_stepsDone / _stepsTotal);
                     var (rc, tail) = await Task.Run(() => UpdateScan.UpgradeApp(a.Id));
                     bool ok = rc == 0 || rc == 0x8A15002B;
                     string note = ok ? "" : "קוד 0x" + rc.ToString("X8") + (tail != "" ? ": " + tail : "");
                     rec.Items.Add(new InstItem { Key = UKey(a), Title = a.Title, Kind = "app", Ok = ok, Note = note });
+                    ProgDone(1, a.Title + (ok ? " עודכן" : " נכשל"));
+                    ProgLog((ok ? "✓ " : "✗ ") + a.Title + (ok || note == "" ? "" : " (" + note + ")"), ok ? Green : Red);
                 }
+                ProgSet("הסתיים", 1);
 
                 _recs.Insert(0, rec); InstallStore.Save(_recs);
                 if (!hadElev) { await Elevation.Stop(); UpdateElevUi(); }

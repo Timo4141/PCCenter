@@ -105,6 +105,7 @@ namespace PCCenter
                 UpdList.Children.Add(new TextBlock { Text = "⚠ " + err, Foreground = new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C)), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
             if (r.Items.Count == 0 && string.IsNullOrEmpty(r.WinError) && string.IsNullOrEmpty(r.AppError))
                 UpdList.Children.Add(new TextBlock { Text = "✓ אין עדכונים ממתינים.", Foreground = (Brush)FindResource("Accent"), Margin = new Thickness(0, 4, 0, 4) });
+            foreach (var it in r.Items) if (!_updSel.ContainsKey(UKey(it))) _updSel[UKey(it)] = it.Importance <= 1 && it.Kind != "driver";
             foreach (var it in r.Items.Take(_updShowAll ? int.MaxValue : 8)) UpdList.Children.Add(UpdRow(it));
             if (r.Items.Count > 8)
             {
@@ -112,6 +113,7 @@ namespace PCCenter
                 b.Click += (s, e) => { _updShowAll = !_updShowAll; RenderUpdates(); };
                 UpdList.Children.Add(b);
             }
+            UpdateSelUi();
         }
         bool _updShowAll;
 
@@ -127,7 +129,7 @@ namespace PCCenter
             string key = UKey(it);
             if (!_updSel.ContainsKey(key)) _updSel[key] = it.Importance <= 1 && it.Kind != "driver";
             var cb = new CheckBox { IsChecked = _updSel[key], VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 8, 0) };
-            cb.Checked += (s, e) => _updSel[key] = true; cb.Unchecked += (s, e) => _updSel[key] = false;
+            cb.Checked += (s, e) => { _updSel[key] = true; UpdateSelUi(); }; cb.Unchecked += (s, e) => { _updSel[key] = false; UpdateSelUi(); };
             g.Children.Add(cb);
             var badge = new Border
             {

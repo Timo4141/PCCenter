@@ -751,6 +751,17 @@
                     <Button Content="פתח Windows Update" Padding="14,6" Margin="0,0,8,6" Click="OnOpenWinUpdate"/>
                 </WrapPanel>
                 <CheckBox x:Name="UpdRpFirst" Content="צור נקודת שחזור לפני ההתקנה" Foreground="{StaticResource Fg}" Margin="0,2,0,2" Checked="OnUpdSettings" Unchecked="OnUpdSettings"/>
+                <Border x:Name="InstProgPanel" Visibility="Collapsed" Background="#0E0F13" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,6,0,6">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock x:Name="InstPct" DockPanel.Dock="Left" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                            <TextBlock Text="ביצוע" FontWeight="SemiBold"/>
+                        </DockPanel>
+                        <TextBlock x:Name="InstStep" FontSize="12" Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,4,0,6"/>
+                        <ProgressBar x:Name="InstBar" Minimum="0" Maximum="100" Height="10" Style="{StaticResource Meter}"/>
+                        <StackPanel x:Name="InstLog" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
                 <TextBlock x:Name="InstStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,4"/>
                 <TextBlock Text="ההתקנה דורשת אישור UAC אחד. ההרשאה נסגרת לבד אחרי הסיום. תוכנות מתעדכנות דרך winget; ווינדוס דרך שירות העדכונים הרשמי."
                            Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"/>

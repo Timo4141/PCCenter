@@ -734,6 +734,15 @@
         </TabControl>
         </TabItem>
         <TabItem Header="לוגים">         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,0" Padding="14">
+            <StackPanel>
+                <TextBlock Text="סיכום אירועים (14 יום)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="קורא רק את יומני המערכת והיישומים: קריסות, מסכים כחולים (קוד בלבד, בלי דמפים), כיבויים לא צפויים ושגיאות חומרה. לא נוגע ביומן האבטחה."/>
+                <Button x:Name="BtnEvents" Content="סכם אירועים" Padding="14,6" HorizontalAlignment="Left" Click="OnEventSummary" BorderBrush="#4CC38A"/>
+                <TextBlock x:Name="EventText" FontSize="12" LineHeight="19" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource Fg}"/>
+            </StackPanel>
+        </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">
             <StackPanel>
                 <TextBlock Text="לוגים וייצוא" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
@@ -783,6 +792,7 @@
                 <CheckBox x:Name="CapStartup" Content="ניהול הפעלה של כל המשתמשים (הפעלה/כיבוי/מחיקה של פריטי מערכת)" Foreground="{StaticResource Fg}" Margin="0,3"/>
                 <CheckBox x:Name="CapRestore" Content="יצירת נקודת שחזור" Foreground="{StaticResource Fg}" Margin="0,3"/>
                 <CheckBox x:Name="CapWinTemp" Content="ניקוי C:\Windows\Temp" Foreground="{StaticResource Fg}" Margin="0,3"/>
+                <CheckBox x:Name="CapSensors" Content="חיישני חומרה מתקדמים (טמפרטורת מעבד, מאווררים, הספק, לוח אם, דיסקים)" Foreground="{StaticResource Fg}" Margin="0,3"/>
                 <DockPanel LastChildFill="False" Margin="0,10,0,0">
                     <TextBlock DockPanel.Dock="Left" Text="משך (דקות):" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
                     <TextBox x:Name="ElevMin" DockPanel.Dock="Left" Text="60" Width="50" Height="28" Margin="8,0,0,0" VerticalContentAlignment="Center" FlowDirection="LeftToRight"/>
@@ -794,6 +804,33 @@
                 </WrapPanel>
                 <CheckBox x:Name="SuperPulse" Content="הבהוב איטי של המסגרת האדומה ב-SUPER POWER" Foreground="{StaticResource Dim}" Checked="OnPulseChanged" Unchecked="OnPulseChanged" Margin="0,2,0,0"/>
                 <TextBlock x:Name="ElevStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Text="לא פעיל."/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="חיישני חומרה" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <Button Content="רענן חיישנים" Padding="14,6" HorizontalAlignment="Left" Click="OnSensorsRefresh"/>
+                <ItemsControl x:Name="SensorList" Margin="0,8,0,0">
+                    <ItemsControl.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" Foreground="#4CC38A" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ItemsControl.GroupStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,2">
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding Value}" FontWeight="SemiBold" FlowDirection="LeftToRight"/>
+                                <TextBlock Text="{Binding Name}" Foreground="{StaticResource Dim}" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="SensorStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Text="קריאה של טמפרטורת מעבד, מאווררים והספק דורשת הרשאות מנהל (טוען דרייבר קריאה בלבד של LibreHardwareMonitor). סמן 'חיישני חומרה' בהרחבת ההרשאות."/>
             </StackPanel>
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">

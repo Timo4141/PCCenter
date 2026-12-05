@@ -23,6 +23,7 @@ namespace PCCenter
                     ElevStatus.Text = "ההרשאות המורחבות פגו ונסגרו אוטומטית.";
                 }
                 UpdateElevUi();
+                SensorsTimerTick();
             };
             Closed += async (s, e) => { await Elevation.Stop(); };
             UpdateElevUi();
@@ -41,6 +42,7 @@ namespace PCCenter
             if (CapStartup.IsChecked == true) caps.Add(Elevation.CapStartup);
             if (CapRestore.IsChecked == true) caps.Add(Elevation.CapRestore);
             if (CapWinTemp.IsChecked == true) caps.Add(Elevation.CapWinTemp);
+            if (CapSensors.IsChecked == true) caps.Add(Elevation.CapSensors);
             if (caps.Count == 0) { ElevStatus.Text = "סמן לפחות יכולת אחת."; return; }
             await StartElevation(caps, false);
         }
@@ -77,7 +79,7 @@ namespace PCCenter
         {
             bool on = Elevation.Active, sup = on && Elevation.Super;
             BtnElev.IsEnabled = !on; BtnSuper.IsEnabled = !on; BtnElevStop.IsEnabled = on;
-            ElevMin.IsEnabled = !on; CapStartup.IsEnabled = !on; CapRestore.IsEnabled = !on; CapWinTemp.IsEnabled = !on;
+            ElevMin.IsEnabled = !on; CapStartup.IsEnabled = !on; CapRestore.IsEnabled = !on; CapWinTemp.IsEnabled = !on; CapSensors.IsEnabled = !on;
 
             if (on)
             {

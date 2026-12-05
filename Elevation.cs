@@ -21,8 +21,8 @@ namespace PCCenter
     /// </summary>
     public static class Elevation
     {
-        public const string CapStartup = "startup-hklm", CapRestore = "restore-point", CapWinTemp = "wintemp";
-        public static readonly string[] AllCaps = { CapStartup, CapRestore, CapWinTemp };
+        public const string CapStartup = "startup-hklm", CapRestore = "restore-point", CapWinTemp = "wintemp", CapSensors = "sensors";
+        public static readonly string[] AllCaps = { CapStartup, CapRestore, CapWinTemp, CapSensors };
 
         public static bool Active, Super;
         public static DateTime Expires;
@@ -169,6 +169,7 @@ namespace PCCenter
             {
                 case "PING": return "OK";
                 case "RESTORE": return caps.Contains(CapRestore) ? Restore() : "ERR|היכולת לא אושרה";
+                case "SENSORS": return caps.Contains(CapSensors) ? Sensors() : "ERR|היכולת לא אושרה";
                 case "RPLIST": return caps.Contains(CapRestore) ? RpList() : "ERR|היכולת לא אושרה";
                 case "RPDELETE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpDelete(p[1]) : "ERR|היכולת לא אושרה";
                 case "RPRESTORE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpRestore(p[1]) : "ERR|היכולת לא אושרה";
@@ -176,6 +177,34 @@ namespace PCCenter
                 case "STARTUP": return caps.Contains(CapStartup) && p.Length == 6 ? StartupOp(p) : "ERR|היכולת לא אושרה";
             }
             return "ERR|פקודה לא מוכרת";
+        }
+
+        static LibreHardwareMonitor.Hardware.Computer _hw;
+
+        // entries '~', fields '^': hardware^type^name^value
+        static string Sensors()
+        {
+            if (_hw == null)
+            {
+                _hw = new LibreHardwareMonitor.Hardware.Computer { IsCpuEnabled = true, IsMotherboardEnabled = true, IsStorageEnabled = true, IsMemoryEnabled = true, IsControllerEnabled = true };
+                _hw.Open();
+            }
+            var rows = new List<string>();
+            foreach (var h in _hw.Hardware) CollectSensors(h, rows);
+            return "OK|" + string.Join("~", rows);
+        }
+
+        static void CollectSensors(LibreHardwareMonitor.Hardware.IHardware h, List<string> rows)
+        {
+            h.Update();
+            foreach (var s in h.Sensors)
+            {
+                if (!s.Value.HasValue) continue;
+                string t = s.SensorType.ToString();
+                if (t != "Temperature" && t != "Fan" && t != "Power") continue;
+                rows.Add((h.Name + "^" + t + "^" + s.Name + "^" + s.Value.Value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)).Replace("|", " ").Replace("~", " "));
+            }
+            foreach (var sub in h.SubHardware) CollectSensors(sub, rows);
         }
 
         static string RunPs(string cmd, out string err)

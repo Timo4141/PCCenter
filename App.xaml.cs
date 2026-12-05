@@ -15,6 +15,7 @@ namespace PCCenter
         public static Action<string, string> NotifyHook;
         /// <summary>Updates the tray tooltip (null in preview).</summary>
         public static Action<string> TrayText;
+        public static Action<int> TrayState;
 
         Mutex _mutex;
         EventWaitHandle _showSignal;
@@ -97,6 +98,21 @@ namespace PCCenter
             };
             _tray.MouseClick += (s, a) => { if (a.Button == Forms.MouseButtons.Left) ShowWindow(); };
             TrayText = t => _tray.Text = t.Length > 60 ? t.Substring(0, 60) : t;
+            // tray icon changes colour while elevated rights are active: amber = extended rights, red = SUPER POWER
+            Icon Badge(System.Drawing.Color c)
+            {
+                using (var bmp = new Bitmap(icon.ToBitmap(), 32, 32))
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.FillEllipse(Brushes.White, 13, 13, 19, 19);
+                    using (var br = new SolidBrush(c)) g.FillEllipse(br, 15, 15, 15, 15);
+                    return Icon.FromHandle(bmp.GetHicon());
+                }
+            }
+            Icon amber = null, red = null;
+            try { amber = Badge(System.Drawing.Color.FromArgb(0xE7, 0xB2, 0x4C)); red = Badge(System.Drawing.Color.FromArgb(0xE5, 0x5B, 0x5B)); } catch { }
+            TrayState = s => { try { _tray.Icon = s == 2 && red != null ? red : s == 1 && amber != null ? amber : icon; } catch { } };
             NotifyHook = (title, text) => _tray.ShowBalloonTip(6000, title, text, Forms.ToolTipIcon.Warning);
         }
 

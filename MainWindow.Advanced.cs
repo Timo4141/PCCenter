@@ -106,6 +106,7 @@ namespace PCCenter
                 if (_elevSuffix != "" && Title.EndsWith(_elevSuffix)) Title = Title.Substring(0, Title.Length - _elevSuffix.Length);
                 Title += suffix; _elevSuffix = suffix;
                 App.TrayText?.Invoke(sup ? "PC Center - SUPER POWER" : on ? "PC Center - הרשאות מורחבות" : "PC Center");
+                App.TrayState?.Invoke(sup ? 2 : on ? 1 : 0);
             }
             if (!on) _elevTimer.Stop();
         }

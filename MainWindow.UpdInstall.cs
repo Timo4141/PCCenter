@@ -73,10 +73,11 @@ namespace PCCenter
         }
 
         /// <summary>Makes sure the helper is running with the update and restore-point capabilities for at least this long. Returns null or a Hebrew error.</summary>
-        async Task<string> EnsureElev(int minutes, bool full = false)
+        Task<string> EnsureElev(int minutes, bool full = false) { return EnsureCaps(new[] { Elevation.CapUpdates, Elevation.CapRestore }, minutes, full); }
+
+        async Task<string> EnsureCaps(string[] need, int minutes, bool full)
         {
             if (Policy.DisableElevation) return Policy.LockedText + ": הרחבת הרשאות חסומה בארגון.";
-            var need = new[] { Elevation.CapUpdates, Elevation.CapRestore };
             // an already-active helper (for example SUPER POWER) is reused without a new UAC prompt while it has enough time left
             if (Elevation.Active && need.All(Elevation.Has) && Elevation.Expires > DateTime.Now.AddMinutes(full ? minutes : Math.Min(minutes, 20))) return null;
             var caps = new HashSet<string>(need); bool sup = false;

@@ -115,6 +115,7 @@ namespace PCCenter
                         {
                             UpdateStatus.Text = "יש גרסה חדשה: ‎" + v.ToString(3) + ". ההתקנה מחליפה רק את התוכנה (לא נדרש אתחול מחשב).";
                             BtnOpenRelease.Visibility = Visibility.Visible;
+                            ReadReleaseAssets(doc.RootElement, v);
                             if (sender == null) App.NotifyHook?.Invoke("PC Center", "יש גרסה חדשה: " + v.ToString(3));
                         }
                         else UpdateStatus.Text = "אתה מעודכן (‎" + CurrentVersion().ToString(3) + ").";

@@ -21,8 +21,8 @@ namespace PCCenter
     /// </summary>
     public static partial class Elevation
     {
-        public const string CapStartup = "startup-hklm", CapRestore = "restore-point", CapWinTemp = "wintemp", CapSensors = "sensors", CapUpdates = "updates";
-        public static readonly string[] AllCaps = { CapStartup, CapRestore, CapWinTemp, CapSensors, CapUpdates };
+        public const string CapStartup = "startup-hklm", CapRestore = "restore-point", CapWinTemp = "wintemp", CapSensors = "sensors", CapUpdates = "updates", CapRegistry = "registry-clean", CapNetwork = "network";
+        public static readonly string[] AllCaps = { CapStartup, CapRestore, CapWinTemp, CapSensors, CapUpdates, CapRegistry, CapNetwork };
 
         public static bool Active, Super;
         public static DateTime Expires;
@@ -175,6 +175,10 @@ namespace PCCenter
                 case "RPRESTORE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpRestore(p[1]) : "ERR|היכולת לא אושרה";
                 case "WINTEMP": return caps.Contains(CapWinTemp) ? WinTemp() : "ERR|היכולת לא אושרה";
                 case "STARTUP": return caps.Contains(CapStartup) && p.Length == 6 ? StartupOp(p) : "ERR|היכולת לא אושרה";
+                case "NETSET": return caps.Contains(CapNetwork) && p.Length == 4 ? NetSet(p[1], p[2], p[3]) : "ERR|היכולת לא אושרה";
+                case "NETREVERT": return caps.Contains(CapNetwork) ? NetRevert() : "ERR|היכולת לא אושרה";
+                case "NETCONFIRM": return caps.Contains(CapNetwork) ? NetConfirm() : "ERR|היכולת לא אושרה";
+                case "REGDEL": return caps.Contains(CapRegistry) && p.Length == 2 ? RegDel(p[1]) : "ERR|היכולת לא אושרה";
                 case "WUINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuInstall(p[1]) : "ERR|היכולת לא אושרה";
                 case "WUUNINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuUninstall(p[1]) : "ERR|היכולת לא אושרה";
                 case "APPUPGRADE": return caps.Contains(CapUpdates) && p.Length == 2 ? AppUpgrade(p[1]) : "ERR|היכולת לא אושרה";

@@ -39,13 +39,6 @@ namespace PCCenter
         public Visibility ViewVis { get { return ViewOnly ? Visibility.Visible : Visibility.Collapsed; } }
     }
 
-    public class RegRow
-    {
-        public string Kind { get; set; }
-        public string Key { get; set; }
-        public string Detail { get; set; }
-    }
-
     public partial class MainWindow
     {
         List<TempCat> _tempCats;
@@ -81,9 +74,6 @@ namespace PCCenter
             foreach (var c in _tempCats) c.SizeText = "לא נסרק";
             TempList.ItemsSource = _tempCats;
 
-            bool admin = IsAdmin();
-            RegLocked.Visibility = admin ? Visibility.Collapsed : Visibility.Visible;
-            RegPanel.Visibility = admin ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // ---------- temp cleanup ----------
@@ -264,78 +254,6 @@ namespace PCCenter
                 BigStatus.Text = "הועבר לסל המחזור: " + b.Name;
             }
             catch (Exception ex) { BigStatus.Text = "לא הצלחתי למחוק: " + ex.Message; }
-        }
-
-        // ---------- registry (admin only, scan only for now) ----------
-
-        async void OnRegScan(object sender, RoutedEventArgs e)
-        {
-            if (!IsAdmin()) { RegStatus.Text = "דורש הרשאות מנהל."; return; }
-            BtnRegScan.IsEnabled = false; RegStatus.Text = "סורק...";
-            var rows = await Task.Run(() => ScanRegistry());
-            RegList.ItemsSource = rows;
-            RegStatus.Text = rows.Count == 0 ? "לא נמצאו פריטים יתומים." : "נמצאו \u200E" + rows.Count + " פריטים. תצוגה בלבד: המחיקה תתאפשר כשיהיו גיבוי .reg ונקודת שחזור.";
-            BtnRegScan.IsEnabled = true;
-        }
-
-        static List<RegRow> ScanRegistry()
-        {
-            var rows = new List<RegRow>();
-            var uninstall = new[] {
-                new Tuple<RegistryHive, RegistryView, string>(RegistryHive.LocalMachine, RegistryView.Registry64, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
-                new Tuple<RegistryHive, RegistryView, string>(RegistryHive.LocalMachine, RegistryView.Registry32, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
-                new Tuple<RegistryHive, RegistryView, string>(RegistryHive.CurrentUser, RegistryView.Registry64, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall") };
-            foreach (var u in uninstall)
-            {
-                try
-                {
-                    using (var bk = RegistryKey.OpenBaseKey(u.Item1, u.Item2))
-                    using (var k = bk.OpenSubKey(u.Item3))
-                    {
-                        if (k == null) continue;
-                        foreach (var sn in k.GetSubKeyNames())
-                        {
-                            try
-                            {
-                                using (var s = k.OpenSubKey(sn))
-                                {
-                                    string un = s.GetValue("UninstallString") as string;
-                                    string name = s.GetValue("DisplayName") as string;
-                                    if (string.IsNullOrEmpty(un) || string.IsNullOrEmpty(name)) continue;
-                                    string exe = StartupManager.ExtractExe(un);
-                                    if (StartupManager.IsMissing(exe))
-                                        rows.Add(new RegRow { Kind = "תוכנה שהוסרה", Key = u.Item3 + "\\" + sn, Detail = name + " - " + exe });
-                                }
-                            }
-                            catch { }
-                        }
-                    }
-                }
-                catch { }
-            }
-            try
-            {
-                using (var bk = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-                using (var k = bk.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"))
-                {
-                    if (k != null)
-                        foreach (var sn in k.GetSubKeyNames())
-                            try
-                            {
-                                using (var s = k.OpenSubKey(sn))
-                                {
-                                    string p = s.GetValue("") as string;
-                                    if (string.IsNullOrEmpty(p)) continue;
-                                    string exe = StartupManager.ExtractExe(p);
-                                    if (StartupManager.IsMissing(exe))
-                                        rows.Add(new RegRow { Kind = "נתיב יישום", Key = @"App Paths\" + sn, Detail = exe });
-                                }
-                            }
-                            catch { }
-                }
-            }
-            catch { }
-            return rows;
         }
     }
 }

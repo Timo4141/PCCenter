@@ -312,23 +312,36 @@
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
             <StackPanel>
-                <TextBlock Text="רג'יסטרי" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock x:Name="RegLocked" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"
-                           Text="🔒 ניקוי רג'יסטרי זמין רק כשהתוכנה רצה עם הרשאות מנהל (יתאפשר בלשונית 'מתקדם'). שינויי רג'יסטרי מסוכנים, ולכן זה לא פעיל כברירת מחדל."/>
-                <StackPanel x:Name="RegPanel" Visibility="Collapsed">
-                    <Button x:Name="BtnRegScan" Content="סרוק רג'יסטרי" Padding="14,6" HorizontalAlignment="Left" Click="OnRegScan" BorderBrush="#4CC38A"/>
-                    <ItemsControl x:Name="RegList" Margin="0,8,0,0">
+                <TextBlock Text="ניקוי רישום (רג'יסטרי)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="הסריקה מוצאת רשומות של תוכנות שכבר הוסרו ונתיבי יישומים שבורים, ורצה בלי הרשאות מנהל. לפני כל מחיקה נשמר גיבוי .reg של כל מפתח, ואם יש פריטים משותפים (HKLM) נוצרת גם נקודת שחזור ויש אישור UAC אחד."/>
+                <StackPanel x:Name="RegPanel">
+                    <WrapPanel>
+                        <Button x:Name="BtnRegScan" Content="סרוק רג'יסטרי" Padding="14,6" Margin="0,0,8,6" Click="OnRegScan" BorderBrush="#4CC38A"/>
+                        <Button Content="בחר הכול" Padding="14,6" Margin="0,0,8,6" Click="OnRegSelAll"/>
+                        <Button Content="בטל סימון הכול" Padding="14,6" Margin="0,0,8,6" Click="OnRegSelNone"/>
+                    </WrapPanel>
+                    <ItemsControl x:Name="RegList" Margin="0,4,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Margin="0,4">
-                                    <TextBlock Text="{Binding Kind}" FontSize="12"/>
-                                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
-                                </StackPanel>
+                                <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,6">
+                                    <DockPanel>
+                                        <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" VerticalAlignment="Top" Margin="0,2,8,0" DockPanel.Dock="Right"/>
+                                        <StackPanel>
+                                            <TextBlock FontSize="12"><Run Text="{Binding Kind, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Where, Mode=OneWay}" Foreground="{StaticResource Dim}"/></TextBlock>
+                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock x:Name="RegStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                               Text="הסריקה בודקת רשומות של תוכנות שהוסרו ונתיבי יישומים שבורים. ללא מחיקה."/>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button x:Name="BtnRegDelete" Content="מחק את המסומנים (עם גיבוי)" Padding="14,6" Margin="0,0,8,6" Click="OnRegDelete"/>
+                        <Button Content="פתח תיקיית גיבויים" Padding="14,6" Margin="0,0,8,6" Click="OnRegOpenBackups"/>
+                        <Button Content="שחזר מגיבוי..." Padding="14,6" Margin="0,0,8,6" Click="OnRegRestore"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="RegStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -719,6 +732,53 @@
         </Border>
         </StackPanel></ScrollViewer>
         </TabItem>
+        <TabItem Header="מתקדם">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="שינוי כתובת IP עם הגנה" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="אחרי ההחלה יש 60 שניות ללחוץ 'הכול תקין'. אם החיבור נפל ולא לחצת, ההגדרות הקודמות חוזרות לבד. דורש אישור UAC אחד."/>
+                <WrapPanel Margin="0,0,0,6">
+                    <TextBlock Text="כרטיס" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="NetAdvNic" Width="280" Margin="0,0,14,0" SelectionChanged="OnNetNicChanged"/>
+                    <RadioButton x:Name="NetModeDhcp" Content="אוטומטי (DHCP)" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Margin="0,0,14,0" GroupName="netmode" IsChecked="True" Checked="OnNetMode"/>
+                    <RadioButton x:Name="NetModeStatic" Content="ידני" Foreground="{StaticResource Fg}" VerticalAlignment="Center" GroupName="netmode" Checked="OnNetMode"/>
+                </WrapPanel>
+                <WrapPanel Margin="0,0,0,6">
+                    <StackPanel Margin="0,0,8,6"><TextBlock Text="כתובת IP" FontSize="11" Foreground="{StaticResource Dim}"/><TextBox x:Name="NetIp" Width="140" FlowDirection="LeftToRight"/></StackPanel>
+                    <StackPanel Margin="0,0,8,6"><TextBlock Text="מסכה" FontSize="11" Foreground="{StaticResource Dim}"/><TextBox x:Name="NetMask" Width="140" FlowDirection="LeftToRight"/></StackPanel>
+                    <StackPanel Margin="0,0,8,6"><TextBlock Text="שער" FontSize="11" Foreground="{StaticResource Dim}"/><TextBox x:Name="NetGw" Width="140" FlowDirection="LeftToRight"/></StackPanel>
+                    <StackPanel Margin="0,0,8,6"><TextBlock Text="DNS ראשי" FontSize="11" Foreground="{StaticResource Dim}"/><TextBox x:Name="NetDns1" Width="140" FlowDirection="LeftToRight"/></StackPanel>
+                    <StackPanel Margin="0,0,8,6"><TextBlock Text="DNS משני" FontSize="11" Foreground="{StaticResource Dim}"/><TextBox x:Name="NetDns2" Width="140" FlowDirection="LeftToRight"/></StackPanel>
+                </WrapPanel>
+                <Button x:Name="BtnNetApply" Content="החל" Padding="18,6" HorizontalAlignment="Left" Click="OnNetApply" BorderBrush="#4CC38A"/>
+                <Border x:Name="NetRevertPanel" Visibility="Collapsed" Background="#2A2113" BorderBrush="#E7B24C" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,8,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="NetRevertText" TextWrapping="Wrap"/>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="הכול תקין, השאר" Padding="14,6" Margin="0,0,8,0" Click="OnNetKeep" BorderBrush="#4CC38A"/>
+                            <Button Content="חזור עכשיו" Padding="14,6" Click="OnNetRevertNow"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="NetAdvStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Left" Content="רענן" Padding="14,6" Click="OnNetAppsRefresh"/>
+                    <TextBlock Text="חיבורים לפי תוכנה" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,4"
+                           Text="אילו תוכנות מחוברות עכשיו לאינטרנט ולאילו כתובות. נקרא בלי הרשאות מנהל. מהירות לפי תוכנה לא כלולה בשלב הזה."/>
+                <StackPanel x:Name="NetAppList"/>
+                <TextBlock x:Name="NetAppsStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
+        </StackPanel></ScrollViewer>
+        </TabItem>
         </TabControl>
         </TabItem>
         <TabItem Header="עדכונים">       <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
@@ -955,6 +1015,7 @@
                 <TextBlock x:Name="UpdateVersionText" Foreground="{StaticResource Dim}" FontSize="12"/>
                 <WrapPanel Margin="0,8,0,0">
                     <Button Content="בדוק עדכון עכשיו" Padding="14,6" Margin="0,0,8,6" Click="OnCheckUpdate" BorderBrush="#4CC38A"/>
+                    <Button x:Name="BtnSelfUpdate" Content="הורד והתקן את הגרסה החדשה" Padding="14,6" Margin="0,0,8,6" Click="OnSelfUpdate" Visibility="Collapsed" BorderBrush="#4CC38A"/>
                     <Button x:Name="BtnOpenRelease" Content="פתח את עמוד הגרסה החדשה" Padding="14,6" Margin="0,0,8,6" Click="OnOpenRelease" Visibility="Collapsed"/>
                 </WrapPanel>
                 <TextBlock x:Name="UpdateStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"

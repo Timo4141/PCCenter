@@ -12,6 +12,109 @@ namespace PCCenter
     {
         static string Clean(string s) { return (s ?? "").Replace("|", " ").Replace("~", " ").Replace("^", " ").Replace("\r", " ").Replace("\n", " "); }
 
+        // ---------- network: IP change with automatic revert ----------
+        static NetCfg _netOld;
+        static System.Threading.Timer _netTimer;
+        static readonly object NetLock = new object();
+
+        static string Netsh(string args)
+        {
+            var psi = new ProcessStartInfo("netsh.exe", args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            using (var p = Process.Start(psi))
+            {
+                string o = p.StandardOutput.ReadToEnd();
+                if (!p.WaitForExit(30000)) { try { p.Kill(); } catch { } return "netsh לא הגיב"; }
+                return p.ExitCode == 0 ? null : (string.IsNullOrWhiteSpace(o) ? "netsh נכשל (קוד " + p.ExitCode + ")" : o.Trim().Split('\n')[0].Trim());
+            }
+        }
+
+        static string ApplyNet(NetCfg c)
+        {
+            string n = "name=\"" + c.Name + "\"";
+            string e;
+            if (c.Dhcp)
+            {
+                e = Netsh("interface ip set address " + n + " dhcp"); if (e != null) return e;
+                return Netsh("interface ip set dnsservers " + n + " dhcp");
+            }
+            e = Netsh("interface ip set address " + n + " static " + c.Ip + " " + c.Mask + (c.Gateway != "" ? " " + c.Gateway : "")); if (e != null) return e;
+            e = Netsh("interface ip set dnsservers " + n + " source=static address=" + (c.Dns1 == "" ? "none" : c.Dns1) + " register=primary validate=no"); if (e != null) return e;
+            if (c.Dns2 != "") e = Netsh("interface ip add dnsservers " + n + " address=" + c.Dns2 + " index=2 validate=no");
+            return e;
+        }
+
+        /// <summary>NETSET|base64(new)|base64(old)|seconds. Applies the change and reverts by itself unless NETCONFIRM arrives in time.</summary>
+        static string NetSet(string newB64, string oldB64, string secs)
+        {
+            var nw = NetAdvanced.FromB64(newB64); var old = NetAdvanced.FromB64(oldB64);
+            int s; if (!int.TryParse(secs, out s)) s = 60; s = Math.Max(15, Math.Min(300, s));
+            string err = NetAdvanced.Validate(nw); if (err != null) return "ERR|" + err;
+            if (!System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == nw.Name)) return "ERR|הכרטיס לא נמצא";
+            old.Name = nw.Name;
+            if (NetAdvanced.Validate(old) != null) old = new NetCfg { Name = nw.Name, Dhcp = true };       // cannot describe the old state exactly: fall back to DHCP
+            lock (NetLock) { if (_netOld != null) return "ERR|כבר יש שינוי שממתין לאישור"; }
+            string e = ApplyNet(nw);
+            if (e != null) { ApplyNet(old); return "ERR|" + e; }
+            lock (NetLock)
+            {
+                _netOld = old;
+                _netTimer = new System.Threading.Timer(_ => NetRevert(), null, (s + 5) * 1000, System.Threading.Timeout.Infinite);
+            }
+            return "OK";
+        }
+
+        static string NetRevert()
+        {
+            NetCfg o;
+            lock (NetLock) { o = _netOld; _netOld = null; _netTimer?.Dispose(); _netTimer = null; }
+            if (o == null) return "OK|none";
+            string e = ApplyNet(o);
+            return e == null ? "OK|reverted" : "ERR|" + e;
+        }
+
+        static string NetConfirm()
+        {
+            lock (NetLock) { _netOld = null; _netTimer?.Dispose(); _netTimer = null; }
+            return "OK";
+        }
+
+        /// <summary>REGDEL|base64("view|path" lines). Only orphaned Uninstall / App Paths subkeys under HKLM, re-verified here. Reply: OK|deleted|skipped.</summary>
+        static string RegDel(string b64)
+        {
+            const string U = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", A = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths";
+            int ok = 0, skip = 0;
+            foreach (var ln in Encoding.UTF8.GetString(Convert.FromBase64String(b64)).Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var f = ln.Split(new[] { '|' }, 2);
+                if (f.Length != 2 || (f[0] != "64" && f[0] != "32")) { skip++; continue; }
+                string path = f[1], parent = null;
+                if (path.StartsWith(U + "\\", StringComparison.OrdinalIgnoreCase)) parent = U;
+                else if (path.StartsWith(A + "\\", StringComparison.OrdinalIgnoreCase)) parent = A;
+                if (parent == null) { skip++; continue; }
+                string leaf = path.Substring(parent.Length + 1);
+                if (leaf.Length == 0 || leaf.Contains("\\") || leaf.Contains("..")) { skip++; continue; }
+                try
+                {
+                    using (var bk = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, f[0] == "64" ? Microsoft.Win32.RegistryView.Registry64 : Microsoft.Win32.RegistryView.Registry32))
+                    using (var pk = bk.OpenSubKey(parent, true))
+                    {
+                        if (pk == null) { skip++; continue; }
+                        bool orphan;
+                        using (var s = pk.OpenSubKey(leaf))
+                        {
+                            if (s == null) { skip++; continue; }
+                            string v = parent == U ? s.GetValue("UninstallString") as string : s.GetValue("") as string;
+                            orphan = !string.IsNullOrEmpty(v) && StartupManager.IsMissing(StartupManager.ExtractExe(v));
+                        }
+                        if (!orphan) { skip++; continue; }
+                        pk.DeleteSubKeyTree(leaf, false); ok++;
+                    }
+                }
+                catch { skip++; }
+            }
+            return "OK|" + ok + "|" + skip;
+        }
+
         /// <summary>WUINSTALL|base64(comma-separated update GUIDs). Reply: OK|reboot(0/1)|uid^resultCode^hresult^title~...</summary>
         static string WuInstall(string b64)
         {

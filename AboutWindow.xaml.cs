@@ -18,7 +18,7 @@ namespace PCCenter
         }
 
         // Set to your Buy Me a Coffee page (https only) to show the support text and button.
-        const string CoffeeUrl = "";
+        const string CoffeeUrl = "https://www.buymeacoffee.com/Timo4141";
 
         void OnCoffee(object sender, RoutedEventArgs e)
         {

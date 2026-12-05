@@ -47,4 +47,4 @@ MIT, see [LICENSE](LICENSE).
 
 ## Support
 
-PC Center is free for everyone, companies included. If it helps you or your organization, a coffee is very welcome (link coming soon).
+PC Center is free for everyone, companies included. If it helps you or your organization, a coffee is very welcome: [buymeacoffee.com/Timo4141](https://www.buymeacoffee.com/Timo4141).

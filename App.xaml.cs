@@ -83,9 +83,6 @@ namespace PCCenter
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("פתח את PC Center", null, (s, a) => ShowWindow());
             menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("מצב משחקים", null, (s, a) => _win.RunMode("Game"));
-            menu.Items.Add("מצב צילום", null, (s, a) => _win.RunMode("Photo"));
-            menu.Items.Add("מצב רגיל", null, (s, a) => _win.RunMode("Normal"));
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("אודות", null, (s, a) => _win.ShowAbout());
             menu.Items.Add("יציאה", null, (s, a) => Quit());

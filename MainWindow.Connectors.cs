@@ -70,7 +70,7 @@ namespace PCCenter
             if (cb != null && cb.IsChecked == true && cb != PromOn)
             {
                 string what = cb == MqttOn ? "לברוקר MQTT שהגדרת" : cb == WebhookOn ? "לכתובת ה-Webhook שהגדרת" : "לשרת ה-Syslog שהגדרת";
-                if (MessageBox.Show(this, "המדדים (עומס, זיכרון, מקום פנוי, טמפרטורת GPU, מצב מחשב ואזהרות) יישלחו " + what + ". בלי סיסמאות או תוכן קבצים.\n\nלהפעיל?", "שליחה החוצה", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                if (MessageBox.Show(this, "המדדים (עומס, זיכרון, מקום פנוי, טמפרטורת GPU ואזהרות) יישלחו " + what + ". בלי סיסמאות או תוכן קבצים.\n\nלהפעיל?", "שליחה החוצה", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                 { _connLoading = true; cb.IsChecked = false; _connLoading = false; }
             }
         }
@@ -116,7 +116,7 @@ namespace PCCenter
         string Snapshot()
         {
             var m = Metrics();
-            var d = new Dictionary<string, object> { ["computer"] = Environment.MachineName, ["time_utc"] = DateTime.UtcNow.ToString("s") + "Z", ["pc_mode"] = CurrentModeRaw(), ["warnings"] = OvWarn.Text };
+            var d = new Dictionary<string, object> { ["computer"] = Environment.MachineName, ["time_utc"] = DateTime.UtcNow.ToString("s") + "Z", ["warnings"] = OvWarn.Text };
             foreach (var kv in m) d[kv.Key] = kv.Value.v;
             return JsonSerializer.Serialize(d);
         }
@@ -156,7 +156,7 @@ namespace PCCenter
 
         Task<string> SendSyslog(bool warning)
         {
-            string line = Dispatcher.Invoke(() => "cpu=" + Math.Round(CpuBar.Value) + "% ram=" + Math.Round(RamBar.Value) + "% disk_activity=" + Math.Round(DiskBar.Value) + "% gpu_temp=" + Math.Round(OvTempBar.Value) + "C mode=" + CurrentModeRaw() + " warnings=" + OvWarn.Text.Replace(' ', '_'));
+            string line = Dispatcher.Invoke(() => "cpu=" + Math.Round(CpuBar.Value) + "% ram=" + Math.Round(RamBar.Value) + "% disk_activity=" + Math.Round(DiskBar.Value) + "% gpu_temp=" + Math.Round(OvTempBar.Value) + "C warnings=" + OvWarn.Text.Replace(' ', '_'));
             return Syslog.Send(_cs, line, warning);
         }
 

@@ -89,7 +89,7 @@ namespace PCCenter
                 var r = MessageBox.Show(this,
                     "ה-API מאפשר לתוכנה או לכלי AI שרצים במחשב הזה לקרוא מידע על המחשב: עומס, חומרה, רשימת הפעלה, שמות תהליכים, סיכום יומני ווינדוס ויעדי הניטור.\n\n" +
                     "הוא מאזין רק בכתובת 127.0.0.1 (לא נגיש מהרשת), וכל בקשה דורשת טוקן סודי. מי שמחזיק בטוקן יכול לקרוא את המידע הזה, לכן אל תשתף אותו ואל תדביק אותו בצ׳אט שלא סומכים עליו.\n\n" +
-                    "לא נחשפים: סיסמאות, טוקן Home Assistant, תוכן קבצים, שורות פקודה.\n\nלהפעיל?",
+                    "לא נחשפים: סיסמאות, טוקנים, תוכן קבצים, שורות פקודה.\n\nלהפעיל?",
                     "הפעלת API מקומי", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
                 if (r != MessageBoxResult.Yes) { _loadingAdv = true; ApiOn.IsChecked = false; _loadingAdv = false; return; }
             }
@@ -105,7 +105,7 @@ namespace PCCenter
             if (ApiActions.IsChecked == true)
             {
                 var r = MessageBox.Show(this,
-                    "פעולות מאפשרות למי שמחזיק בטוקן גם לשנות דברים קטנים: להחליף מצב מחשב (משחקים/צילום/רגיל, כולל התאורה דרך Home Assistant), לפתוח לשונית בתוכנה ולהציג או להסתיר את הווידג׳ט.\n\n" +
+                    "פעולות מאפשרות למי שמחזיק בטוקן גם לשנות דברים קטנים: לפתוח לשונית בתוכנה ולהציג או להסתיר את הווידג׳ט.\n\n" +
                     "אין פעולות של מחיקה, ניקוי, הרשאות מנהל, נקודות שחזור או שינוי הפעלה.\n\nלאפשר פעולות?",
                     "אישור פעולות ב-API", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
                 if (r != MessageBoxResult.Yes) { _loadingAdv = true; ApiActions.IsChecked = false; _loadingAdv = false; return; }
@@ -230,12 +230,6 @@ namespace PCCenter
                 JsonElement j; try { j = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body).RootElement; } catch { return (400, new { error = "invalid JSON" }); }
                 switch (path)
                 {
-                    case "/v1/actions/mode":
-                        string mode = j.TryGetProperty("mode", out var m) ? (m.GetString() ?? "").ToLowerInvariant() : "";
-                        if (mode != "game" && mode != "photo" && mode != "normal") return (400, new { error = "mode must be game, photo or normal" });
-                        if (App.Preview) return (409, new { error = "preview copy: mode buttons are disabled" });
-                        Dispatcher.BeginInvoke(new Action(() => RunMode(mode)));
-                        return (202, new { accepted = true, mode });
                     case "/v1/actions/open-tab":
                         string tab = j.TryGetProperty("tab", out var t) ? t.GetString() ?? "" : "";
                         var tabs = Ui(() => Tabs.Items.OfType<System.Windows.Controls.TabItem>().Select(x => x.Header as string).Where(x => x != null).ToList());
@@ -263,7 +257,7 @@ namespace PCCenter
                 preview = App.Preview,
                 actions_enabled = _adv.ApiActions,
                 read = new[] { "GET /v1/status", "GET /v1/metrics/history?hours=24 (1-168)", "GET /v1/processes", "GET /v1/monitor", "GET /v1/network", "GET /v1/startup", "GET /v1/events/summary?days=7 (1-30)", "GET /v1/sensors", "GET /v1/openapi.json" },
-                actions = new[] { "POST /v1/actions/mode {\"mode\":\"game|photo|normal\"}", "POST /v1/actions/open-tab {\"tab\":\"<tab name>\"}", "POST /v1/actions/widget {\"on\":true|false}" },
+                actions = new[] { "POST /v1/actions/open-tab {\"tab\":\"<tab name>\"}", "POST /v1/actions/widget {\"on\":true|false}" },
                 not_available = "no deletion, cleanup, elevation, restore points, startup changes, passwords or file contents"
             };
         }
@@ -281,7 +275,7 @@ namespace PCCenter
                 ["security"] = new[] { new Dictionary<string, string[]> { ["bearer"] = new string[0] } },
                 ["paths"] = new Dictionary<string, object>
                 {
-                    ["/v1/status"] = get("CPU, RAM, GPU, temperatures, disk, network, current PC mode, uptime"),
+                    ["/v1/status"] = get("CPU, RAM, GPU, temperatures, disk, network, uptime"),
                     ["/v1/metrics/history"] = get("CPU/RAM/free-space history, query hours=1..168"),
                     ["/v1/processes"] = get("Top processes by CPU (names only)"),
                     ["/v1/monitor"] = get("Monitored targets: latency, packet loss"),
@@ -289,7 +283,6 @@ namespace PCCenter
                     ["/v1/startup"] = get("Startup items (names, enabled)"),
                     ["/v1/events/summary"] = get("Windows event log summary, query days=1..30"),
                     ["/v1/sensors"] = get("Hardware sensors (only when the elevated helper is running)"),
-                    ["/v1/actions/mode"] = post("Switch PC mode (needs actions enabled)"),
                     ["/v1/actions/open-tab"] = post("Open an app tab (needs actions enabled)"),
                     ["/v1/actions/widget"] = post("Show/hide widget (needs actions enabled)")
                 }
@@ -306,7 +299,6 @@ namespace PCCenter
                 app_version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3),
                 time = DateTime.Now.ToString("s"),
                 uptime_hours = Math.Round(Environment.TickCount64 / 3600000.0, 1),
-                pc_mode = CurrentModeRaw(),
                 cpu_percent = Math.Round(CpuBar.Value),
                 ram_percent = (int)ms.dwMemoryLoad,
                 ram_used_gb = Math.Round(ms.ullTotalPhys / 1073741824.0 - ms.ullAvailPhys / 1073741824.0, 1),

@@ -57,39 +57,6 @@
                 </StackPanel>
             </Border>
         </UniformGrid>
-        <!-- Modes -->
-        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,8,18,6" Padding="14">
-            <StackPanel>
-                <DockPanel Margin="0,0,0,10">
-                    <TextBlock Text="מצב מחשב" FontSize="15" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="ModeCurrent" DockPanel.Dock="Left" Margin="12,0,0,0" Foreground="#4CC38A" Text="מצב נוכחי: --"/>
-                </DockPanel>
-                <UniformGrid Columns="3">
-                    <Button x:Name="BtnGame" Style="{StaticResource ModeBtn}" Content="🎮  משחקים" Click="OnMode" Tag="Game" Margin="0,0,4,0"
-                            ToolTipService.InitialShowDelay="700" ToolTipService.ShowDuration="30000">
-                        <Button.ToolTip>
-                            <TextBlock FlowDirection="RightToLeft" TextWrapping="Wrap" MaxWidth="340" LineHeight="20"
-                                       Text="מצב משחקים: ביצועים מרביים&#10;• תוכנית חשמל Ultimate Performance ו-Game Mode&#10;• סוגר בעדינות: Lightroom, Photoshop, CapCut, Acrobat, WhatsApp, Teams&#10;• עוצר ברקע: Grammarly, Google Drive, OneDrive&#10;• לא נוגע במשחקים, Chrome ו-Claude&#10;• תאורה ב-HA: סצנת משחק"/>
-                        </Button.ToolTip>
-                    </Button>
-                    <Button x:Name="BtnPhoto" Style="{StaticResource ModeBtn}" Content="📷  צילום" Click="OnMode" Tag="Photo" Margin="4,0"
-                            ToolTipService.InitialShowDelay="700" ToolTipService.ShowDuration="30000">
-                        <Button.ToolTip>
-                            <TextBlock FlowDirection="RightToLeft" TextWrapping="Wrap" MaxWidth="340" LineHeight="20"
-                                       Text="מצב צילום: עריכת תמונות&#10;• תוכנית חשמל Ultimate Performance&#10;• פותח Lightroom ומחזיר OneDrive וסנכרונים&#10;• סוגר מפעילי EA ו-Epic (רק אם אין משחק פתוח)&#10;• תאורה ב-HA: לבן אחיד 6500K, בלי צבעים"/>
-                        </Button.ToolTip>
-                    </Button>
-                    <Button x:Name="BtnNormal" Style="{StaticResource ModeBtn}" Content="🖥  רגיל" Click="OnMode" Tag="Normal" Margin="4,0,0,0"
-                            ToolTipService.InitialShowDelay="700" ToolTipService.ShowDuration="30000">
-                        <Button.ToolTip>
-                            <TextBlock FlowDirection="RightToLeft" TextWrapping="Wrap" MaxWidth="340" LineHeight="20"
-                                       Text="מצב רגיל: יומיומי&#10;• תוכנית חשמל Balanced (שקטה וחסכונית)&#10;• מחזיר את כל מה שנעצר במצב משחקים&#10;• תאורה ב-HA: רגילה"/>
-                        </Button.ToolTip>
-                    </Button>
-                </UniformGrid>
-                <TextBlock x:Name="ModeStatus" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
-        </Border>
         <UniformGrid Columns="3" Margin="14,6,14,10">
             <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14,10">
                 <StackPanel>
@@ -908,7 +875,7 @@
                 <TextBlock Text="API מקומי לכלי AI" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Dim}" Text="מאפשר לכלי AI במחשב הזה (למשל Claude Code) לקבל מידע חי על המחשב. כבוי כברירת מחדל. מאזין רק בכתובת 127.0.0.1, כל בקשה דורשת טוקן סודי, ואין חשיפה לרשת."/>
                 <CheckBox x:Name="ApiOn" Content="הפעל API (קריאת מידע)" Foreground="{StaticResource Fg}" Margin="0,10,0,0" Checked="OnApiOn" Unchecked="OnApiOn"/>
-                <CheckBox x:Name="ApiActions" Content="אפשר גם פעולות: החלפת מצב מחשב, פתיחת לשונית, ווידג׳ט (בלי מחיקה או הרשאות מנהל)" Foreground="{StaticResource Fg}" Margin="0,6,0,0" Checked="OnApiActions" Unchecked="OnApiActions"/>
+                <CheckBox x:Name="ApiActions" Content="אפשר גם פעולות: פתיחת לשונית והצגה או הסתרה של הווידג׳ט (בלי מחיקה או הרשאות מנהל)" Foreground="{StaticResource Fg}" Margin="0,6,0,0" Checked="OnApiActions" Unchecked="OnApiActions"/>
                 <TextBlock x:Name="ApiStatus" Text="כבוי" Foreground="{StaticResource Dim}" Margin="0,8,0,0" TextWrapping="Wrap"/>
                 <DockPanel Margin="0,10,0,0">
                     <TextBlock Text="טוקן: " VerticalAlignment="Center"/>
@@ -923,13 +890,6 @@
                     <Button x:Name="ApiBtnHelp" Content="העתק הוראות חיבור (בלי טוקן)" Padding="14,6" Margin="0,0,8,6" Click="OnApiCopyHelp"/>
                 </WrapPanel>
                 <TextBlock Text="מי שמחזיק בטוקן יכול לקרוא את המידע שה-API מציג. אל תשתף אותו." Foreground="#E7B24C" FontSize="12" TextWrapping="Wrap"/>
-            </StackPanel>
-        </Border>
-        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
-            <StackPanel>
-                <TextBlock Text="חיבור: Home Assistant (בית חכם)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <TextBlock Text="חיבור שמאפשר לכפתורי המצבים לשנות גם את התאורה. הטוקן נשמר מוצפן בחשבון המשתמש בלבד." Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                <Button Content="חיבור HA" Padding="14,6" HorizontalAlignment="Left" Click="OnHa"/>
             </StackPanel>
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">

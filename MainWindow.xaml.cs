@@ -26,12 +26,6 @@ namespace PCCenter
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunName = "PCCenter";
 
-        static readonly string ModeScript = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Programs", "PCTools", "Set-PcMode.ps1");
-        static readonly string ModeFile = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "PCModes", "current_mode.txt");
 
         readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         PerformanceCounter _cpu, _disk;
@@ -39,7 +33,6 @@ namespace PCCenter
         DateTime _prevTime = DateTime.UtcNow;
         bool _scanning;
         bool _loadingAutoStart;
-        bool _modeBusy;
 
         public MainWindow()
         {
@@ -58,8 +51,6 @@ namespace PCCenter
                 Title = "PC Center (תצוגה מקדימה)";
                 VersionText.Text = "תצוגה מקדימה: " + VersionText.Text;
                 AutoStart.IsEnabled = false;
-                BtnGame.IsEnabled = BtnPhoto.IsEnabled = BtnNormal.IsEnabled = false;
-                ModeStatus.Text = "תצוגה מקדימה: כפתורי המצבים מנוטרלים. הם פועלים בגרסה המותקנת.";
             }
 
             _cpu = MakeCounter("Processor Information", "% Processor Utility", "_Total")
@@ -78,7 +69,6 @@ namespace PCCenter
             InitConnectors();
             ApplyPolicyLocks();
             RenderBig();
-            RefreshMode();
             _timer.Tick += async (s, e) => await Tick();
             _timer.Start();
             _ = Tick();
@@ -197,86 +187,9 @@ namespace PCCenter
                        }).ToList();
         }
 
-        // ---------- modes ----------
-
-        void OnMode(object sender, RoutedEventArgs e) => RunMode((string)((Button)sender).Tag);
-
-        public async void RunMode(string mode)
-        {
-            if (_modeBusy) return;
-            _modeBusy = true;
-            SetModeButtons(false);
-            ModeStatus.Text = "מעביר למצב " + HebMode(mode) + "...";
-            try
-            {
-                // Preferred path: flip the same HA switches Alexa uses. HA sets the lights
-                // and presses the PC button, which runs Set-PcMode.ps1.
-                if (HaClient.Configured)
-                {
-                    try
-                    {
-                        await HaClient.SetMode(mode);
-                        ModeStatus.Text = "נשלח ל-Home Assistant. ממתין שהמחשב יתעדכן (עד כדקה)...";
-                        for (int i = 0; i < 40; i++)
-                        {
-                            await Task.Delay(2000);
-                            RefreshMode();
-                            if (CurrentModeRaw() == mode)
-                            {
-                                ModeStatus.Text = "בוצע: מצב " + HebMode(mode) + " (מחשב + תאורה דרך HA)";
-                                return;
-                            }
-                        }
-                        ModeStatus.Text = "HA קיבל את הפקודה, אבל המחשב עדיין לא עבר למצב " + HebMode(mode)
-                            + ". בדוק ב-HA את האוטומציה PC Modes.";
-                        return;
-                    }
-                    catch (Exception ex)
-                    {
-                        ModeStatus.Text = "HA לא זמין (" + ex.Message + "), מריץ מקומית בלי תאורה...";
-                    }
-                }
-                else
-                {
-                    ModeStatus.Text = "HA לא מחובר, מריץ מקומית בלי תאורה (כפתור 'חיבור HA' בתחתית)...";
-                }
-
-                if (!File.Exists(ModeScript))
-                {
-                    ModeStatus.Text = "סקריפט המצבים לא נמצא: " + ModeScript;
-                    return;
-                }
-                int code = await Task.Run(() =>
-                {
-                    var psi = new ProcessStartInfo
-                    {
-                        FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-                        Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + ModeScript + "\" -Mode " + mode,
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-                    using (var p = Process.Start(psi)) { p.WaitForExit(120000); return p.HasExited ? p.ExitCode : -1; }
-                });
-                ModeStatus.Text = code == 0 ? "בוצע מקומית: מצב " + HebMode(mode) + " (בלי שינוי תאורה)" : "הסקריפט הסתיים עם קוד " + code;
-            }
-            catch (Exception ex) { ModeStatus.Text = "שגיאה: " + ex.Message; }
-            finally
-            {
-                _modeBusy = false;
-                SetModeButtons(true);
-                RefreshMode();
-            }
-        }
-
-        static string CurrentModeRaw()
-        {
-            try { return File.Exists(ModeFile) ? File.ReadAllText(ModeFile).Trim() : ""; } catch { return ""; }
-        }
-
         void OnAbout(object sender, RoutedEventArgs e) { new AboutWindow { Owner = this }.ShowDialog(); }
         public void ShowAbout() { new AboutWindow { Owner = IsVisible ? this : null }.ShowDialog(); }
 
-        void OnHa(object sender, RoutedEventArgs e) { new HaSettingsWindow { Owner = this }.ShowDialog(); }
 
         void OnOpenPcWatch(object sender, RoutedEventArgs e)
         {
@@ -303,25 +216,6 @@ namespace PCCenter
             finally { btn.IsEnabled = true; }
         }
 
-        void SetModeButtons(bool on) { BtnGame.IsEnabled = BtnPhoto.IsEnabled = BtnNormal.IsEnabled = on; }
-
-        void RefreshMode()
-        {
-            string m = "לא ידוע";
-            try { if (File.Exists(ModeFile)) m = HebMode(File.ReadAllText(ModeFile).Trim()); } catch { }
-            ModeCurrent.Text = "מצב נוכחי: " + m;
-        }
-
-        static string HebMode(string m)
-        {
-            switch ((m ?? "").ToLowerInvariant())
-            {
-                case "game": return "משחקים";
-                case "photo": return "צילום";
-                case "normal": return "רגיל";
-                default: return string.IsNullOrEmpty(m) ? "לא ידוע" : m;
-            }
-        }
 
         // ---------- autostart ----------
 
@@ -344,7 +238,7 @@ namespace PCCenter
                         k.DeleteValue(RunName, false);
                 }
             }
-            catch (Exception ex) { ModeStatus.Text = "לא הצלחתי לעדכן הפעלה אוטומטית: " + ex.Message; }
+            catch (Exception ex) { MessageBox.Show(this, "לא הצלחתי לעדכן הפעלה אוטומטית: " + ex.Message, "PC Center"); }
         }
 
         // ---------- window ----------

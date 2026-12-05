@@ -146,7 +146,7 @@ namespace PCCenter
                         string src = Path.Combine(DataDir, f);
                         if (File.Exists(src)) { z.CreateEntryFromFile(src, f); n++; }
                     }
-                BackupStatus.Text = "יוצאו ‎" + n + " קבצי הגדרות. הטוקנים (Home Assistant ועוד) לא נכללים ולא יוצאים.";
+                BackupStatus.Text = "יוצאו ‎" + n + " קבצי הגדרות. הטוקנים והסיסמאות לא נכללים ולא יוצאים.";
             }
             catch (Exception ex) { BackupStatus.Text = "הייצוא נכשל: " + ex.Message; }
         }

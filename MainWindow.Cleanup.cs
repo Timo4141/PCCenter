@@ -96,6 +96,14 @@ namespace PCCenter
                         }
                     c.Scanned = true;
                     c.SizeText = FmtSize(c.Size) + " · " + c.Files.Count + " files";
+                    if (c.Files.Count == 0 && c.Roots.Length == 1 && c.Roots[0].EndsWith("\\Windows\\Temp", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool denied = false;
+                        try { using (var en = Directory.EnumerateFileSystemEntries(c.Roots[0]).GetEnumerator()) en.MoveNext(); }
+                        catch (UnauthorizedAccessException) { denied = true; }
+                        catch { }
+                        if (denied) c.SizeText = "Needs administrator rights to scan (Advanced tab)";
+                    }
                 }
             });
             TempList.ItemsSource = null; TempList.ItemsSource = _tempCats;

@@ -162,7 +162,12 @@ namespace PCCenter
                 if (req.HasEntityBody)
                 {
                     if (req.ContentLength64 > 4096) { Reply(c, 413, new { error = "body too large" }); return; }
-                    using (var r = new StreamReader(req.InputStream, Encoding.UTF8)) body = r.ReadToEnd();
+                    // ContentLength64 is -1 for chunked bodies: read at most 4096 chars regardless
+                    var buf = new char[4097]; int got = 0, k;
+                    using (var r = new StreamReader(req.InputStream, Encoding.UTF8))
+                        while (got < buf.Length && (k = r.Read(buf, got, buf.Length - got)) > 0) got += k;
+                    if (got > 4096) { Reply(c, 413, new { error = "body too large" }); return; }
+                    body = new string(buf, 0, got);
                 }
                 NoteClient(c);
                 Requests++; LastRequest = DateTime.Now; LastPath = req.HttpMethod + " " + req.Url.AbsolutePath;

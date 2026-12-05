@@ -12,7 +12,7 @@
             <TextBlock Text="PC Center" FontSize="22" FontWeight="SemiBold"/>
             <TextBlock x:Name="Ver" Foreground="{StaticResource Dim}" Margin="0,2,0,12"/>
             <TextBlock TextWrapping="Wrap" LineHeight="22"
-                       Text="A personal control center for your PC: live metrics, switching PC modes (Gaming / Photo / Normal) through Home Assistant, and a log bundle for crashes. Works locally and sends no data to any server other than your own Home Assistant."/>
+                       Text="One calm place to monitor, clean, update and secure your PC. Built for maximum convenience: live metrics, safe one-click maintenance, an update manager with restore points and rollback, and network tools, all in one fast dark app. It plugs into smart homes and management systems (MQTT and Home Assistant, webhooks, syslog, Prometheus, Group Policy, Intune and JumpCloud). Everything runs locally and nothing is sent anywhere unless you turn it on."/>
             <TextBlock Text="Created and owned by" Foreground="{StaticResource Dim}" Margin="0,16,0,0"/>
             <TextBlock Text="Andrey Gergusevich ™" FontSize="15"/>
             <TextBlock Text="Paths" Foreground="{StaticResource Dim}" Margin="0,16,0,0"/>

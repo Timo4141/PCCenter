@@ -207,7 +207,16 @@ namespace PCCenter
                     var a = apps[n];
                     InstStatus.Text = "מעדכן תוכנה " + LRM + (n + 1) + "/" + apps.Count + ": " + a.Title + "...";
                     ProgSet("מעדכן " + a.Title + " (" + LRM + (n + 1) + "/" + LRM + apps.Count + ")...", (double)_stepsDone / _stepsTotal);
-                    var (rc, tail) = await Task.Run(() => UpdateScan.UpgradeApp(a.Id));
+                    // first through the already-approved helper (no extra prompt); if the installer refuses elevation
+                    // (e.g. Administrator protection), retry as the normal user and let the installer ask for itself
+                    var hr2 = (await Elevation.Send("APPUPGRADE|" + a.Id)).Split(new[] { '|' }, 4);
+                    uint rc = 1; string tail = hr2.Length > 1 ? hr2[1] : "";
+                    if (hr2[0] == "OK" && hr2.Length > 2 && uint.TryParse(hr2[1], out var c1)) { rc = c1; tail = hr2.Length > 3 ? hr2[3] : ""; }
+                    if (!(rc == 0 || rc == 0x8A15002B))
+                    {
+                        ProgSet("מנסה שוב את " + a.Title + " בלי הגבהה...", (double)_stepsDone / _stepsTotal);
+                        (rc, tail) = await Task.Run(() => UpdateScan.UpgradeApp(a.Id));
+                    }
                     bool ok = rc == 0 || rc == 0x8A15002B;
                     string note = ok ? "" : "קוד 0x" + rc.ToString("X8") + (tail != "" ? ": " + tail : "");
                     rec.Items.Add(new InstItem { Key = UKey(a), Title = a.Title, Kind = "app", Ok = ok, Note = note });

@@ -132,19 +132,29 @@ namespace PCCenter
                     Extra = m => "מהירות קישור ‎" + speed.ToString("0") + " Mbps · שיא ‎" + (m._wbuf.TryGetValue(key, out var b) && b.Count > 0 ? (b.Max() / 4 / 100 * speed).ToString("0.0") : "0") + " Mbps"
                 };
             }
-            if (key.StartsWith("mon:"))
+            if (key.StartsWith("mon:") || key.StartsWith("lat:") || key.StartsWith("loss:"))
             {
-                string host = key.Substring(4);
+                bool isLoss = key.StartsWith("loss:");
+                string host = key.Substring(key.IndexOf(':') + 1);
+                string nm = _mon.FirstOrDefault(x => x.Host == host)?.Name ?? host;
+                if (isLoss)
+                    return new WItem
+                    {
+                        Key = key, Tab = "רשת", Label = "Packet loss: " + nm, Color = 0xE5845B,
+                        Get = m => { var s = m._mon.FirstOrDefault(x => x.Host == host); return s == null ? "לא במעקב" : "‎" + Loss(s) + "%"; },
+                        Num = m => { var s = m._mon.FirstOrDefault(x => x.Host == host); return s == null || s.Samples.Count == 0 ? 0 : double.Parse(Loss(s)); },
+                        Extra = m => { var s = m._mon.FirstOrDefault(x => x.Host == host); return s == null ? "" : "אובדן חבילות ב-‎" + s.Samples.Count + " הבדיקות האחרונות (בדיקה כל 5 שניות)"; }
+                    };
                 return new WItem
                 {
-                    Key = key, Tab = "רשת", Label = "Ping: " + (_mon.FirstOrDefault(x => x.Host == host)?.Name ?? host), Color = 0xE7B24C,
-                    Get = m => { var s = m._mon.FirstOrDefault(x => x.Host == host); return s == null ? "לא במעקב" : s.Lat + "  ·  אובדן ‎" + Loss(s) + "%"; },
+                    Key = key, Tab = "רשת", Label = "Latency: " + nm, Color = 0xE7B24C,
+                    Get = m => { var s = m._mon.FirstOrDefault(x => x.Host == host); return s == null ? "לא במעקב" : s.Lat; },
                     Num = m => { var s = m._mon.FirstOrDefault(x => x.Host == host); if (s == null || s.Samples.Count == 0) return 0; double v = s.Samples.Last(); return v < 0 ? 100 : Math.Min(100, v / 2.0); },   // 200 ms = full height
                     Extra = m =>
                     {
                         var s = m._mon.FirstOrDefault(x => x.Host == host); if (s == null) return "";
                         var ok = s.Samples.Where(x => x >= 0).ToList();
-                        return "השהיה Latency: ממוצע ‎" + (ok.Count > 0 ? ok.Average().ToString("0") : "-") + " ms · שיא ‎" + (ok.Count > 0 ? ok.Max().ToString("0") : "-") + " ms · Packet loss ‎" + Loss(s) + "%";
+                        return "השהיה: ממוצע ‎" + (ok.Count > 0 ? ok.Average().ToString("0") : "-") + " ms · שיא ‎" + (ok.Count > 0 ? ok.Max().ToString("0") : "-") + " ms";
                     }
                 };
             }
@@ -178,14 +188,15 @@ namespace PCCenter
                 }
             }
             catch { }
-            head("לשונית רשת: מעקב Ping (השהיה ואובדן חבילות), מהרשימה בלשונית ניטור");
+            head("לשונית רשת: יעדי הניטור. לכל יעד אפשר לבחור Latency (השהיה) ו-Packet loss (אובדן חבילות)");
             if (_mon.Count == 0) WidgetItemsPanel.Children.Add(new TextBlock { Text = "אין יעדים במעקב. הוסף בלשונית רשת, ניטור.", Foreground = (Brush)FindResource("Dim"), FontSize = 12 });
-            foreach (var s in _mon) add(FindWItem("mon:" + s.Host));
+            foreach (var s in _mon) { add(FindWItem("lat:" + s.Host)); add(FindWItem("loss:" + s.Host)); }
         }
 
         void InitWidget()
         {
             _adv.WidgetItems.RemoveAll(k => k.StartsWith("nic:") && !NetworkInterface.GetAllNetworkInterfaces().Any(n => "nic:" + n.Id == k && IsListedNic(n)));   // drop stale adapter keys
+            for (int i = 0; i < _adv.WidgetItems.Count; i++) if (_adv.WidgetItems[i].StartsWith("mon:")) _adv.WidgetItems[i] = "lat:" + _adv.WidgetItems[i].Substring(4);
             BuildWidgetPanel();
             Tabs.SelectionChanged += (s, e) => { if (e.OriginalSource == Tabs && Tabs.SelectedItem is TabItem ti && (ti.Header as string) == "מתקדם") { _loadingAdv = true; BuildWidgetPanel(); _loadingAdv = false; } };
             _loadingAdv = true; WidgetOn.IsChecked = _adv.WidgetOn; WidgetWide.IsChecked = _adv.WidgetWide; _loadingAdv = false;
@@ -221,7 +232,7 @@ namespace PCCenter
         {
             if (_loadingAdv) return;
             var shown = new HashSet<string>(WidgetItemsPanel.Children.OfType<CheckBox>().Select(c => (string)c.Tag));
-            var keep = _adv.WidgetItems.Where(k => !shown.Contains(k) && (k.StartsWith("mon:") || KeepNicKey(k)));   // e.g. an adapter that is unplugged right now
+            var keep = _adv.WidgetItems.Where(k => !shown.Contains(k) && (k.StartsWith("lat:") || k.StartsWith("loss:") || KeepNicKey(k)));   // e.g. an adapter that is unplugged right now
             _adv.WidgetItems = keep.Concat(WidgetItemsPanel.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag)).ToList();
             SaveAdv();
             if (_widget != null) BuildWidgetRows();

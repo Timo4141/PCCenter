@@ -748,6 +748,7 @@
                 <TextBlock Text="בדיקה יזומה של תוכנה" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
                            Text="בוחרים תוכנה שקרסה (או כל תוכנה דרך סייר הקבצים), והתוכנה אורזת קובץ ZIP קטן עם מידע על התוכנה והאירועים שלה. אפשר לשלוח אותו ל-AI או במייל. שום דבר לא נשלח אוטומטית."/>
+                <Button Content="⏺ בדיקה יזומה (הקלטה בזמן עבודה)" Padding="16,8" Margin="0,0,0,8" HorizontalAlignment="Left" Click="OnSessionStart" BorderBrush="#4CC38A"/>
                 <WrapPanel>
                     <Button Content="הצג תוכנות שקרסו" Padding="14,6" Margin="0,0,8,6" Click="OnDiagLoad" BorderBrush="#4CC38A"/>
                     <Button Content="בחר תוכנה דרך סייר הקבצים..." Padding="14,6" Margin="0,0,8,6" Click="OnDiagPick"/>

@@ -77,6 +77,45 @@ namespace PCCenter
 
         void OnDiagFolder(object sender, RoutedEventArgs e) { if (ZipReady()) RevealZip(); }
 
+        SessionWindow _session;
+        SessionRecorder _recorder;
+
+        void OnSessionStart(object sender, RoutedEventArgs e)
+        {
+            if (_session != null) { _session.Activate(); return; }
+            _recorder = new SessionRecorder();
+            _recorder.Begin();
+            _session = new SessionWindow();
+            _session.Finished += notes => FinishSession(notes);
+            _session.Cancelled += () => { _session = null; _recorder = null; DiagStatus.Text = "הבדיקה בוטלה, לא נשמר כלום."; };
+            DiagActions.Visibility = Visibility.Collapsed; DiagFiles.Text = "";
+            DiagStatus.Text = "בדיקה יזומה פועלת. עבוד כרגיל וכשתסיים לחץ 'סיים ועבד' בחלון ההקלטה.";
+            _session.Show();
+        }
+
+        async void FinishSession(string notes)
+        {
+            var rec = _recorder; _session = null; _recorder = null;
+            if (rec == null) return;
+            Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate();
+            DiagStatus.Text = "מעבד את הנתונים ומסתיר סיסמאות...";
+            try
+            {
+                string zip = await Task.Run(() => rec.End(notes));
+                _diagZip = zip;
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine("הקובץ שנוצר: " + Path.GetFileName(zip) + "  (‎" + (new FileInfo(zip).Length / 1024) + " KB)");
+                sb.AppendLine("תוכן החבילה:");
+                using (var z = ZipFile.OpenRead(zip))
+                    foreach (var en in z.Entries) sb.AppendLine("   " + en.Name + "  (‎" + (en.Length / 1024.0).ToString("0.0") + " KB)");
+                sb.AppendLine("לא נאספו: סיסמאות, דמפים של זיכרון, LSASS, יומן אבטחה, שורות פקודה. טקסט שנראה כמו סיסמה או מפתח הוסתר.");
+                DiagFiles.Text = sb.ToString().TrimEnd();
+                DiagActions.Visibility = Visibility.Visible;
+                DiagStatus.Text = "הבדיקה הסתיימה והחבילה נשמרה. שום דבר לא נשלח. בחר לאן לייצא.";
+            }
+            catch (Exception ex) { DiagStatus.Text = "עיבוד הבדיקה נכשל: " + ex.Message; }
+        }
+
         void OnDiagClean(object sender, RoutedEventArgs e)
         {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCCenter", "diagnostics");

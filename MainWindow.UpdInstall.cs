@@ -73,11 +73,12 @@ namespace PCCenter
         }
 
         /// <summary>Makes sure the helper is running with the update and restore-point capabilities for at least this long. Returns null or a Hebrew error.</summary>
-        async Task<string> EnsureElev(int minutes)
+        async Task<string> EnsureElev(int minutes, bool full = false)
         {
             if (Policy.DisableElevation) return Policy.LockedText + ": הרחבת הרשאות חסומה בארגון.";
             var need = new[] { Elevation.CapUpdates, Elevation.CapRestore };
-            if (Elevation.Active && need.All(Elevation.Has) && Elevation.Expires > DateTime.Now.AddMinutes(minutes)) return null;
+            // an already-active helper (for example SUPER POWER) is reused without a new UAC prompt while it has enough time left
+            if (Elevation.Active && need.All(Elevation.Has) && Elevation.Expires > DateTime.Now.AddMinutes(full ? minutes : Math.Min(minutes, 20))) return null;
             var caps = new HashSet<string>(need); bool sup = false;
             if (Elevation.Active) { foreach (var c in Elevation.Caps) caps.Add(c); sup = Elevation.Super; await Elevation.Stop(); }
             InstStatus.Text = "ממתין לאישור בחלון UAC...";
@@ -115,7 +116,7 @@ namespace PCCenter
 
         async void ScheduleInstall(List<UpdItem> items, DateTime at)
         {
-            string err = await EnsureElev((int)(at - DateTime.Now).TotalMinutes + 240);
+            string err = await EnsureElev((int)(at - DateTime.Now).TotalMinutes + 240, true);
             if (err != null) { InstStatus.Text = err; return; }
             _upd.SchedAt = at; _upd.SchedKeys = items.Select(UKey).ToList(); UpdateStore.SaveSettings(_upd);
             UpdateSchedUi();

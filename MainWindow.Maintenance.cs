@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -17,6 +18,10 @@ namespace PCCenter
         public DateTime LastReminder { get; set; }
         public bool WeeklyUpdateCheck { get; set; }
         public DateTime LastUpdateCheck { get; set; }
+        public bool WidgetOn { get; set; }
+        public List<string> WidgetItems { get; set; } = new List<string>();
+        public double WidgetLeft { get; set; } = -1;
+        public double WidgetTop { get; set; } = -1;
     }
 
     public partial class MainWindow

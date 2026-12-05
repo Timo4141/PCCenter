@@ -13,6 +13,7 @@ namespace PCCenter
     public class UpdItem
     {
         public string Id { get; set; } = "";
+        public string Uid { get; set; } = "";            // Windows Update identity (GUID), empty for apps
         public string Title { get; set; } = "";
         public string Kind { get; set; } = "win";        // win | driver | app
         public int Importance { get; set; } = 2;         // 0 important, 1 recommended, 2 optional
@@ -40,6 +41,36 @@ namespace PCCenter
         public bool RestartPromptOn { get; set; } = true;
         public int RestartDays { get; set; } = 0;            // 0 = automatic by computer type
         public DateTime SnoozeUntil { get; set; } = DateTime.MinValue;
+        public bool RestorePointFirst { get; set; } = true;
+        public bool OfferRollback { get; set; } = true;
+        public DateTime SchedAt { get; set; } = DateTime.MinValue;
+        public List<string> SchedKeys { get; set; } = new List<string>();
+    }
+
+    public class InstItem { public string Key { get; set; } = ""; public string Title { get; set; } = ""; public string Kind { get; set; } = ""; public string Kb { get; set; } = ""; public int Code { get; set; } public bool Ok { get; set; } public string Note { get; set; } = ""; }
+
+    /// <summary>One install run done by PC Center, kept for verification and for the one-week rollback list.</summary>
+    public class InstRec
+    {
+        public DateTime When { get; set; }
+        public List<InstItem> Items { get; set; } = new List<InstItem>();
+        public bool Reboot { get; set; }
+        public int Verified { get; set; } = -1;          // -1 not yet, 0 ok, 1 warning, 2 problem
+        public string VerifyNote { get; set; } = "";
+        public bool RpMade { get; set; }
+    }
+
+    public class WinHist { public string Title, Kb, Uid; public DateTime When; public bool Ok; }
+
+    public static class InstallStore
+    {
+        static string F => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCCenter", App.Preview ? "installs-preview.json" : "installs.json");
+        public static List<InstRec> Load()
+        {
+            try { if (File.Exists(F)) return (JsonSerializer.Deserialize<List<InstRec>>(File.ReadAllText(F)) ?? new List<InstRec>()).Where(r => r.When > DateTime.Now.AddDays(-30)).ToList(); } catch { }
+            return new List<InstRec>();
+        }
+        public static void Save(List<InstRec> l) { try { Directory.CreateDirectory(Path.GetDirectoryName(F)); File.WriteAllText(F, JsonSerializer.Serialize(l.OrderByDescending(r => r.When).Take(20).ToList())); } catch { } }
     }
 
     public static class UpdateStore
@@ -113,6 +144,7 @@ namespace PCCenter
                     list.Add(new UpdItem
                     {
                         Id = kb != "" ? kb : title,
+                        Uid = ((string)u.Identity.UpdateID).ToLowerInvariant(),
                         Title = title,
                         Kind = driver ? "driver" : "win",
                         Importance = driver ? 2 : security ? 0 : 1,
@@ -157,6 +189,86 @@ namespace PCCenter
             if (reboot) e += " דורש הפעלה מחדש.";
             if (mb > 0) e += " גודל: " + (mb >= 1024 ? (mb / 1024.0).ToString("0.0") + " GB" : mb + " MB") + ".";
             return e;
+        }
+
+        // ---------- history (WUA, readable without admin) ----------
+        public static List<WinHist> History(int days)
+        {
+            var list = new List<WinHist>();
+            var t = Type.GetTypeFromProgID("Microsoft.Update.Session"); if (t == null) return list;
+            dynamic s = Activator.CreateInstance(t); dynamic se = s.CreateUpdateSearcher();
+            int total = (int)se.GetTotalHistoryCount(); if (total == 0) return list;
+            dynamic h = se.QueryHistory(0, Math.Min(total, 300));
+            var cutoff = DateTime.Now.AddDays(-days);
+            var uninst = new Dictionary<string, DateTime>();
+            var rows = new List<WinHist>();
+            foreach (dynamic e in h)
+            {
+                try
+                {
+                    string title = (string)e.Title; if (string.IsNullOrEmpty(title)) continue;
+                    DateTime d = ((DateTime)e.Date).ToLocalTime(); if (d < cutoff) continue;
+                    if (Has(title, "Definition Update") || Has(title, "Security Intelligence")) continue;
+                    int op = (int)e.Operation, rc = (int)e.ResultCode;
+                    var m = System.Text.RegularExpressions.Regex.Match(title, @"\(KB(\d{6,8})\)");
+                    string kb = m.Success ? m.Groups[1].Value : "";
+                    string uid = ""; try { uid = ((string)e.UpdateIdentity.UpdateID).ToLowerInvariant(); } catch { }
+                    if (op == 2) { if (kb != "" && rc == 2 && (!uninst.ContainsKey(kb) || uninst[kb] < d)) uninst[kb] = d; continue; }
+                    if (op != 1) continue;
+                    rows.Add(new WinHist { Title = title, Kb = kb, Uid = uid, When = d, Ok = rc == 2 || rc == 3 });
+                }
+                catch { }
+            }
+            foreach (var r in rows.OrderByDescending(x => x.When))
+            {
+                if (r.Kb != "" && uninst.TryGetValue(r.Kb, out var ud) && ud > r.When) continue;      // already removed
+                if (list.Any(x => (r.Uid != "" && x.Uid == r.Uid) || (r.Kb != "" && x.Kb == r.Kb))) continue;
+                list.Add(r);
+            }
+            return list;
+        }
+
+        public class VerifyResult { public int Level; public List<string> Lines = new List<string>(); public List<string> BadKbs = new List<string>(); }
+
+        /// <summary>Health check after an install: install results, updates reverted at restart, and crashes (BugCheck / unexpected shutdown) since the install.</summary>
+        public static VerifyResult Verify(InstRec rec)
+        {
+            var v = new VerifyResult();
+            foreach (var it in rec.Items.Where(i => !i.Ok)) { v.Level = Math.Max(v.Level, 1); v.Lines.Add("לא הותקן: " + it.Title + (it.Note != "" ? " (" + it.Note + ")" : "")); }
+            var good = rec.Items.Where(i => i.Ok && i.Kind != "app").ToList();
+            try
+            {
+                var hist = History(31);
+                foreach (var it in good)
+                    if (hist.Any(h => !h.Ok && h.When > rec.When && ((it.Key != "" && h.Uid == it.Key) || (it.Kb != "" && h.Kb == it.Kb))))
+                    { v.Level = Math.Max(v.Level, 1); v.Lines.Add("ווינדוס ביטלה את העדכון בזמן ההפעלה מחדש: " + it.Title); }
+            }
+            catch { }
+            int crashes = 0; try { crashes = CountCrash(rec.When); } catch { }
+            if (crashes > 0)
+            {
+                v.Level = 2;
+                v.Lines.Add("נרשמו " + crashes + " קריסות או כיבויים לא צפויים מאז ההתקנה.");
+                foreach (var it in good) if (it.Kb != "") v.BadKbs.Add(it.Kb);
+            }
+            if (v.Lines.Count == 0) v.Lines.Add("העדכונים הותקנו ולא נמצאה בעיה: אין קריסות ואין עדכון שבוטל.");
+            return v;
+        }
+
+        static int CountCrash(DateTime since)
+        {
+            string ts = since.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.000Z");
+            var q = new System.Diagnostics.Eventing.Reader.EventLogQuery("System", System.Diagnostics.Eventing.Reader.PathType.LogName,
+                "*[System[(EventID=41 or EventID=1001) and TimeCreated[@SystemTime>='" + ts + "']]]");
+            int n = 0;
+            using (var r = new System.Diagnostics.Eventing.Reader.EventLogReader(q))
+            {
+                System.Diagnostics.Eventing.Reader.EventRecord e;
+                while ((e = r.ReadEvent()) != null)
+                    using (e)
+                        if ((e.Id == 41 && e.ProviderName == "Microsoft-Windows-Kernel-Power") || (e.Id == 1001 && e.ProviderName == "Microsoft-Windows-WER-SystemErrorReporting")) n++;
+            }
+            return n;
         }
 
         // ---------- winget ----------

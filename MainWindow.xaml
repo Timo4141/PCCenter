@@ -741,10 +741,30 @@
                 <TextBlock Text="המלצות" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <StackPanel x:Name="UpdList"/>
                 <WrapPanel Margin="0,8,0,0">
+                    <Button x:Name="BtnInstallNow" Content="התקן את המסומנים עכשיו" Padding="14,6" Margin="0,0,8,6" Click="OnInstallNow" BorderBrush="#4CC38A"/>
+                    <Button x:Name="BtnInstallAt" Content="קבע זמן להתקנה..." Padding="14,6" Margin="0,0,8,6" Click="OnInstallAt"/>
+                    <Button x:Name="BtnInstallCancel" Content="בטל התקנה מתוזמנת" Padding="14,6" Margin="0,0,8,6" Click="OnInstallCancel"/>
                     <Button Content="פתח Windows Update" Padding="14,6" Margin="0,0,8,6" Click="OnOpenWinUpdate"/>
                 </WrapPanel>
-                <TextBlock Text="בשלב הזה הכלי ממליץ ומסביר. התקנה מתוזמנת, אימות אחרי עדכון והחזרה אוטומטית יתווספו בשלב הבא. עדכוני תוכנות אפשר להתקין בינתיים עם הפקודה שליד כל פריט."
+                <CheckBox x:Name="UpdRpFirst" Content="צור נקודת שחזור לפני ההתקנה" Foreground="{StaticResource Fg}" Margin="0,2,0,2" Checked="OnUpdSettings" Unchecked="OnUpdSettings"/>
+                <TextBlock x:Name="InstStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,4"/>
+                <TextBlock Text="ההתקנה דורשת אישור UAC אחד. ההרשאה נסגרת לבד אחרי הסיום. תוכנות מתעדכנות דרך winget; ווינדוס דרך שירות העדכונים הרשמי."
                            Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Left" Content="רענן" Padding="14,6" Click="OnHistRefresh"/>
+                    <TextBlock Text="אחרי העדכון: אימות והחזרה" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,4"
+                           Text="אחרי כל התקנה נבדק שהעדכון נקלט, שווינדוס לא ביטלה אותו בהפעלה מחדש ושלא היו קריסות או כיבויים לא צפויים. אם נמצאה בעיה, תוצע החזרה של העדכונים. המסך מציג עדכוני ווינדוס מהשבוע האחרון, ואפשר לבטל כל אחד מהם."/>
+                <CheckBox x:Name="UpdOfferRollback" Content="הצע להחזיר עדכונים אם נמצאה בעיה" Foreground="{StaticResource Fg}" Margin="0,0,0,4" Checked="OnUpdSettings" Unchecked="OnUpdSettings"/>
+                <TextBlock x:Name="VerifyText" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,6"/>
+                <StackPanel x:Name="HistList"/>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Text="הערה: ווינדוס מאפשרת להסיר רק חלק מהעדכונים (עדכונים מצטברים לעיתים לא). תוכנות ודרייברים לא מוחזרים כאן, ולהם מתאימה נקודת שחזור."/>
             </StackPanel>
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
@@ -873,6 +893,7 @@
                 <CheckBox x:Name="CapRestore" Content="יצירת נקודת שחזור" Foreground="{StaticResource Fg}" Margin="0,3"/>
                 <CheckBox x:Name="CapWinTemp" Content="ניקוי C:\Windows\Temp" Foreground="{StaticResource Fg}" Margin="0,3"/>
                 <CheckBox x:Name="CapSensors" Content="חיישני חומרה מתקדמים (טמפרטורת מעבד, מאווררים, הספק, לוח אם, דיסקים)" Foreground="{StaticResource Fg}" Margin="0,3"/>
+                <CheckBox x:Name="CapUpdates" Content="התקנה והסרה של עדכונים (לשונית עדכונים)" Foreground="{StaticResource Fg}" Margin="0,3"/>
                 <DockPanel LastChildFill="False" Margin="0,10,0,0">
                     <TextBlock DockPanel.Dock="Left" Text="משך (דקות):" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
                     <TextBox x:Name="ElevMin" DockPanel.Dock="Left" Text="60" Width="50" Height="28" Margin="8,0,0,0" VerticalContentAlignment="Center" FlowDirection="LeftToRight"/>

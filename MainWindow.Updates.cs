@@ -27,6 +27,8 @@ namespace PCCenter
             UpdScanOn.IsChecked = _upd.ScanOn;
             UpdTime.Text = _upd.ScanTime;
             RestartPrompt.IsChecked = _upd.RestartPromptOn;
+            UpdRpFirst.IsChecked = _upd.RestorePointFirst;
+            UpdOfferRollback.IsChecked = _upd.OfferRollback;
             var opts = new (string, int)[] { ("אוטומטי לפי סוג המחשב", 0), ("3 ימים", 3), ("5 ימים", 5), ("7 ימים", 7), ("14 ימים", 14), ("30 ימים", 30) };
             foreach (var o in opts) RestartDays.Items.Add(new ComboBoxItem { Content = o.Item1, Tag = o.Item2 });
             RestartDays.SelectedIndex = Math.Max(0, Array.FindIndex(opts, o => o.Item2 == _upd.RestartDays));
@@ -35,6 +37,7 @@ namespace PCCenter
             _updRes = UpdateStore.LoadCache();
             RenderUpdates();
             RefreshRestartCard();
+            InitInstall();
 
             var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
             t.Tick += async (s, e) => { await UpdateTick(); };
@@ -49,6 +52,8 @@ namespace PCCenter
                 var now = DateTime.Now;
                 if (_upd.ScanOn && !_updScanning && TryTime(_upd.ScanTime, out var tod) && now.TimeOfDay >= tod && _upd.LastScanDay.Date < now.Date)
                     await RunUpdateScan();
+                await CheckScheduledInstall();
+                await CheckPendingVerify();
                 if ((now - _updStart).TotalSeconds > 90) MaybePromptRestart();
             }
             catch { }
@@ -63,6 +68,8 @@ namespace PCCenter
             _upd.ScanOn = UpdScanOn.IsChecked == true;
             _upd.ScanTime = UpdTime.Text.Trim();
             _upd.RestartPromptOn = RestartPrompt.IsChecked == true;
+            _upd.RestorePointFirst = UpdRpFirst.IsChecked == true;
+            _upd.OfferRollback = UpdOfferRollback.IsChecked == true;
             _upd.RestartDays = (RestartDays.SelectedItem as ComboBoxItem)?.Tag is int d ? d : 0;
             UpdateStore.SaveSettings(_upd);
             RefreshRestartCard();
@@ -115,16 +122,23 @@ namespace PCCenter
             string kind = it.Kind == "app" ? "תוכנה" : it.Kind == "driver" ? "דרייבר" : "ווינדוס";
             var g = new Grid { Margin = new Thickness(0, 6, 0, 6) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            string key = UKey(it);
+            if (!_updSel.ContainsKey(key)) _updSel[key] = it.Importance <= 1 && it.Kind != "driver";
+            var cb = new CheckBox { IsChecked = _updSel[key], VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 8, 0) };
+            cb.Checked += (s, e) => _updSel[key] = true; cb.Unchecked += (s, e) => _updSel[key] = false;
+            g.Children.Add(cb);
             var badge = new Border
             {
                 Background = new SolidColorBrush(Color.FromArgb(0x30, c.R, c.G, c.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x80, c.R, c.G, c.B)), BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 0),
                 Child = new TextBlock { Text = lab, FontSize = 12, Foreground = new SolidColorBrush(c) }
             };
+            Grid.SetColumn(badge, 1);
             g.Children.Add(badge);
             var sp = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
-            Grid.SetColumn(sp, 1);
+            Grid.SetColumn(sp, 2);
             sp.Children.Add(new TextBlock { Text = it.Title + (it.Kind == "app" ? "" : it.Kb != "" && !it.Title.Contains(it.Kb) ? "  (" + it.Kb + ")" : ""), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + LRM + it.Current + " ← " + LRM + it.Available : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
             sp.Children.Add(new TextBlock { Text = it.Explain, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });

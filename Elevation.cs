@@ -19,10 +19,10 @@ namespace PCCenter
     /// restricted helper (this same exe with --helper) that only understands a few fixed commands over a
     /// named pipe, accepts only the parent app, and exits by itself at expiry or when the app closes.
     /// </summary>
-    public static class Elevation
+    public static partial class Elevation
     {
-        public const string CapStartup = "startup-hklm", CapRestore = "restore-point", CapWinTemp = "wintemp", CapSensors = "sensors";
-        public static readonly string[] AllCaps = { CapStartup, CapRestore, CapWinTemp, CapSensors };
+        public const string CapStartup = "startup-hklm", CapRestore = "restore-point", CapWinTemp = "wintemp", CapSensors = "sensors", CapUpdates = "updates";
+        public static readonly string[] AllCaps = { CapStartup, CapRestore, CapWinTemp, CapSensors, CapUpdates };
 
         public static bool Active, Super;
         public static DateTime Expires;
@@ -175,6 +175,9 @@ namespace PCCenter
                 case "RPRESTORE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpRestore(p[1]) : "ERR|היכולת לא אושרה";
                 case "WINTEMP": return caps.Contains(CapWinTemp) ? WinTemp() : "ERR|היכולת לא אושרה";
                 case "STARTUP": return caps.Contains(CapStartup) && p.Length == 6 ? StartupOp(p) : "ERR|היכולת לא אושרה";
+                case "WUINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuInstall(p[1]) : "ERR|היכולת לא אושרה";
+                case "WUUNINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuUninstall(p[1]) : "ERR|היכולת לא אושרה";
+                case "APPUPGRADE": return caps.Contains(CapUpdates) && p.Length == 2 ? AppUpgrade(p[1]) : "ERR|היכולת לא אושרה";
             }
             return "ERR|פקודה לא מוכרת";
         }

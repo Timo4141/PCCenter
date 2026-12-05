@@ -906,6 +906,7 @@
                 <TextBlock Text="ווידג׳ט שולחן עבודה" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <TextBlock Text="חלון קטן שנשאר מעל שאר החלונות ומציג את הערכים שתבחר. אפשר לגרור אותו, ובלחיצה ימנית להסתיר." Foreground="{StaticResource Dim}" TextWrapping="Wrap"/>
                 <CheckBox x:Name="WidgetOn" Content="הצג ווידג׳ט" Foreground="{StaticResource Fg}" Margin="0,10,0,0" Checked="OnWidgetOn" Unchecked="OnWidgetOn"/>
+                <CheckBox x:Name="WidgetWide" Content="תצוגה מורחבת: גרפים וממוצע ושיא" Foreground="{StaticResource Fg}" Margin="0,6,0,0" Checked="OnWidgetWide" Unchecked="OnWidgetWide"/>
                 <StackPanel x:Name="WidgetItemsPanel"/>
             </StackPanel>
         </Border>

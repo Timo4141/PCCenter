@@ -22,6 +22,7 @@ namespace PCCenter
         public List<string> WidgetItems { get; set; } = new List<string>();
         public double WidgetLeft { get; set; } = -1;
         public double WidgetTop { get; set; } = -1;
+        public bool WidgetWide { get; set; } = true;
     }
 
     public partial class MainWindow

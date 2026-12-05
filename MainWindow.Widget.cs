@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -17,6 +18,7 @@ namespace PCCenter
             public string Key, Label, Group, Tab; public Func<MainWindow, string> Get;
             public Func<MainWindow, double> Num;     // 0-100 value for the live graph (null = text only)
             public uint Color = 0x4CC38A;
+            public Func<MainWindow, string> Extra;   // overrides the default average/peak line
         }
         static readonly List<WItem> WItems = new List<WItem>
         {
@@ -58,19 +60,134 @@ namespace PCCenter
                 if ((ti.Header as string) == header) { Tabs.SelectedItem = ti; break; }
         }
 
-        void InitWidget()
+        // ---- network items (dynamic): one per active adapter, one per monitored target ----
+        static bool IsRealNic(NetworkInterface n)
         {
-            WidgetItemsPanel.Children.Clear();
-            foreach (var g in WItems.GroupBy(x => x.Group))
+            if (n.OperationalStatus != OperationalStatus.Up || n.NetworkInterfaceType == NetworkInterfaceType.Loopback
+                || n.NetworkInterfaceType == NetworkInterfaceType.Tunnel) return false;
+            // skip Windows filter-driver bindings that show up as extra adapters
+            string nm = n.Name ?? "";
+            if (nm.Contains("-WFP") || nm.Contains("-QoS") || nm.Contains("-Virtual Filtering") || nm.Contains("-Hyper-V") || nm.Contains("Filter-")) return false;
+            try { return n.GetIPProperties().UnicastAddresses.Any(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !a.Address.ToString().StartsWith("169.254.")); }
+            catch { return false; }
+        }
+
+        /// <summary>Adapters worth listing in the picker: real adapters, connected or not (filter-driver bindings and Wi-Fi Direct are hidden).</summary>
+        static bool IsListedNic(NetworkInterface n)
+        {
+            if (n.NetworkInterfaceType == NetworkInterfaceType.Loopback || n.NetworkInterfaceType == NetworkInterfaceType.Tunnel) return false;
+            string nm = n.Name ?? "";
+            if (nm.Contains("-WFP") || nm.Contains("-QoS") || nm.Contains("-Virtual Filtering") || nm.Contains("-Hyper-V") || nm.Contains("Filter-") || nm.StartsWith("Local Area Connection*") || nm.Contains("Filter") || nm.Contains("Kernel Debugger")) return false;
+            return n.OperationalStatus != OperationalStatus.Up || IsRealNic(n);
+        }
+
+        static bool KeepNicKey(string key)
+        {
+            if (!key.StartsWith("nic:")) return false;
+            try
             {
-                WidgetItemsPanel.Children.Add(new TextBlock { Text = "לשונית " + g.Key, Foreground = (Brush)FindResource("Dim"), FontSize = 12, Margin = new Thickness(0, 8, 0, 2) });
-                foreach (var it in g)
+                var n = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(x => x.Id == key.Substring(4));
+                return n != null && n.OperationalStatus != OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback
+                    && n.NetworkInterfaceType != NetworkInterfaceType.Tunnel && !(n.Name ?? "").Contains("-");
+            }
+            catch { return false; }
+        }
+
+        readonly Dictionary<string, (long rx, long tx, DateTime t)> _wNicPrev = new Dictionary<string, (long, long, DateTime)>();
+        readonly Dictionary<string, (double down, double up)> _nicRate = new Dictionary<string, (double, double)>();   // Mbit/s
+
+        void SampleNics()
+        {
+            try
+            {
+                foreach (var n in NetworkInterface.GetAllNetworkInterfaces().Where(IsRealNic))
                 {
-                    var cb = new CheckBox { Content = it.Label, Tag = it.Key, Foreground = (Brush)FindResource("Fg"), Margin = new Thickness(0, 2, 0, 0), IsChecked = _adv.WidgetItems.Contains(it.Key) };
-                    cb.Checked += OnWidgetItem; cb.Unchecked += OnWidgetItem;
-                    WidgetItemsPanel.Children.Add(cb);
+                    var s = n.GetIPv4Statistics(); var now = DateTime.UtcNow;
+                    if (_wNicPrev.TryGetValue(n.Id, out var p))
+                    {
+                        double dt = Math.Max(0.5, (now - p.t).TotalSeconds);
+                        _nicRate[n.Id] = ((s.BytesReceived - p.rx) * 8 / 1e6 / dt, (s.BytesSent - p.tx) * 8 / 1e6 / dt);
+                    }
+                    _wNicPrev[n.Id] = (s.BytesReceived, s.BytesSent, now);
                 }
             }
+            catch { }
+        }
+
+        WItem FindWItem(string key)
+        {
+            var it = WItems.FirstOrDefault(x => x.Key == key);
+            if (it != null) return it;
+            if (key.StartsWith("nic:"))
+            {
+                string id = key.Substring(4);
+                var ni = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.Id == id);
+                string name = ni != null ? ni.Name : "כרטיס לא מחובר";
+                double speed = ni != null && ni.Speed > 0 ? ni.Speed / 1e6 : 1000;
+                return new WItem
+                {
+                    Key = key, Tab = "רשת", Label = "כרטיס: " + (name.Length > 26 ? name.Substring(0, 26) + "…" : name), Color = 0x5AA9F0,
+                    Get = m => m._nicRate.TryGetValue(id, out var r) && ni != null && IsRealNic(ni) ? "↓‎" + r.down.ToString("0.0") + "  ↑‎" + r.up.ToString("0.0") + " Mbps" : (ni != null && IsRealNic(ni) ? "מודד..." : "לא מחובר"),
+                    Num = m => m._nicRate.TryGetValue(id, out var r) ? Math.Min(100, Math.Max(r.down, r.up) / speed * 100 * 4) : 0,   // x4 so light traffic is visible
+                    Extra = m => "מהירות קישור ‎" + speed.ToString("0") + " Mbps · שיא ‎" + (m._wbuf.TryGetValue(key, out var b) && b.Count > 0 ? (b.Max() / 4 / 100 * speed).ToString("0.0") : "0") + " Mbps"
+                };
+            }
+            if (key.StartsWith("mon:"))
+            {
+                string host = key.Substring(4);
+                return new WItem
+                {
+                    Key = key, Tab = "רשת", Label = "Ping: " + (_mon.FirstOrDefault(x => x.Host == host)?.Name ?? host), Color = 0xE7B24C,
+                    Get = m => { var s = m._mon.FirstOrDefault(x => x.Host == host); return s == null ? "לא במעקב" : s.Lat + "  ·  אובדן ‎" + Loss(s) + "%"; },
+                    Num = m => { var s = m._mon.FirstOrDefault(x => x.Host == host); if (s == null || s.Samples.Count == 0) return 0; double v = s.Samples.Last(); return v < 0 ? 100 : Math.Min(100, v / 2.0); },   // 200 ms = full height
+                    Extra = m =>
+                    {
+                        var s = m._mon.FirstOrDefault(x => x.Host == host); if (s == null) return "";
+                        var ok = s.Samples.Where(x => x >= 0).ToList();
+                        return "השהיה Latency: ממוצע ‎" + (ok.Count > 0 ? ok.Average().ToString("0") : "-") + " ms · שיא ‎" + (ok.Count > 0 ? ok.Max().ToString("0") : "-") + " ms · Packet loss ‎" + Loss(s) + "%";
+                    }
+                };
+            }
+            return null;
+        }
+
+        static string Loss(MonState s)
+        {
+            if (s.Samples.Count == 0) return "0";
+            return (100.0 * s.Samples.Count(x => x < 0) / s.Samples.Count).ToString("0");
+        }
+
+        void BuildWidgetPanel()
+        {
+            WidgetItemsPanel.Children.Clear();
+            Action<WItem> add = it =>
+            {
+                var cb = new CheckBox { Content = it.Label, Tag = it.Key, Foreground = (Brush)FindResource("Fg"), Margin = new Thickness(0, 2, 0, 0), IsChecked = _adv.WidgetItems.Contains(it.Key) };
+                cb.Checked += OnWidgetItem; cb.Unchecked += OnWidgetItem;
+                WidgetItemsPanel.Children.Add(cb);
+            };
+            Action<string> head = t => WidgetItemsPanel.Children.Add(new TextBlock { Text = t, Foreground = (Brush)FindResource("Dim"), FontSize = 12, Margin = new Thickness(0, 8, 0, 2) });
+            foreach (var g in WItems.GroupBy(x => x.Group)) { head("לשונית " + g.Key); foreach (var it in g) add(it); }
+            head("לשונית רשת: כרטיסי רשת, מהירות הורדה והעלאה (אפור = לא מחובר)");
+            try
+            {
+                foreach (var n in NetworkInterface.GetAllNetworkInterfaces().Where(IsListedNic).OrderBy(x => x.OperationalStatus != OperationalStatus.Up))
+                {
+                    add(FindWItem("nic:" + n.Id));
+                    if (!IsRealNic(n)) { var cb = (CheckBox)WidgetItemsPanel.Children[WidgetItemsPanel.Children.Count - 1]; cb.Foreground = (Brush)FindResource("Dim"); cb.Opacity = 0.55; cb.ToolTip = "לא מחובר"; }
+                }
+            }
+            catch { }
+            head("לשונית רשת: מעקב Ping (השהיה ואובדן חבילות), מהרשימה בלשונית ניטור");
+            if (_mon.Count == 0) WidgetItemsPanel.Children.Add(new TextBlock { Text = "אין יעדים במעקב. הוסף בלשונית רשת, ניטור.", Foreground = (Brush)FindResource("Dim"), FontSize = 12 });
+            foreach (var s in _mon) add(FindWItem("mon:" + s.Host));
+        }
+
+        void InitWidget()
+        {
+            _adv.WidgetItems.RemoveAll(k => k.StartsWith("nic:") && !NetworkInterface.GetAllNetworkInterfaces().Any(n => "nic:" + n.Id == k && IsListedNic(n)));   // drop stale adapter keys
+            BuildWidgetPanel();
+            Tabs.SelectionChanged += (s, e) => { if (e.OriginalSource == Tabs && Tabs.SelectedItem is TabItem ti && (ti.Header as string) == "מתקדם") { _loadingAdv = true; BuildWidgetPanel(); _loadingAdv = false; } };
             _loadingAdv = true; WidgetOn.IsChecked = _adv.WidgetOn; WidgetWide.IsChecked = _adv.WidgetWide; _loadingAdv = false;
             if (_adv.WidgetOn && _adv.WidgetItems.Count > 0) ShowWidget();
         }
@@ -103,7 +220,9 @@ namespace PCCenter
         void OnWidgetItem(object sender, RoutedEventArgs e)
         {
             if (_loadingAdv) return;
-            _adv.WidgetItems = WidgetItemsPanel.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag).ToList();
+            var shown = new HashSet<string>(WidgetItemsPanel.Children.OfType<CheckBox>().Select(c => (string)c.Tag));
+            var keep = _adv.WidgetItems.Where(k => !shown.Contains(k) && (k.StartsWith("mon:") || KeepNicKey(k)));   // e.g. an adapter that is unplugged right now
+            _adv.WidgetItems = keep.Concat(WidgetItemsPanel.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag)).ToList();
             SaveAdv();
             if (_widget != null) BuildWidgetRows();
         }
@@ -168,7 +287,7 @@ namespace PCCenter
             bool wide = _adv.WidgetWide;
             foreach (var k in _adv.WidgetItems)
             {
-                var it = WItems.FirstOrDefault(x => x.Key == k); if (it == null) continue;
+                var it = FindWItem(k); if (it == null) continue;
                 var r = new WRow();
                 if (!_wbuf.TryGetValue(k, out r.Buf)) { r.Buf = new List<double>(); _wbuf[k] = r.Buf; }
                 var box = new StackPanel { Margin = new Thickness(0, 3, 0, 5), Background = Brushes.Transparent, Cursor = Cursors.Hand, Tag = "tab:" + it.Tab, ToolTip = "לחץ לפתיחה בלשונית " + it.Tab };
@@ -197,9 +316,10 @@ namespace PCCenter
         void UpdateWidget()
         {
             if (_widget == null) return;
+            SampleNics();
             foreach (var kv in _wrows)
             {
-                var it = WItems.FirstOrDefault(x => x.Key == kv.Key); if (it == null) continue;
+                var it = FindWItem(kv.Key); if (it == null) continue;
                 var r = kv.Value;
                 if (kv.Key == "procs") { if (r.Extra != null) r.Extra.Text = it.Get(this); continue; }
                 if (kv.Key == "hist") { if (r.Graph != null) DrawWidgetHistory(r.Graph); continue; }
@@ -210,7 +330,7 @@ namespace PCCenter
                     if (r.Graph != null)
                     {
                         DrawSpark(r.Graph, r.Buf, it.Color);
-                        r.Extra.Text = "3 דקות אחרונות: ממוצע ‎" + r.Buf.Average().ToString("0") + " · שיא ‎" + r.Buf.Max().ToString("0");
+                        r.Extra.Text = it.Extra != null ? it.Extra(this) : "3 דקות אחרונות:ממוצע ‎" + r.Buf.Average().ToString("0") + " · שיא ‎" + r.Buf.Max().ToString("0");
                     }
                 }
             }

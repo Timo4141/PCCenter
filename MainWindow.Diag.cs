@@ -115,8 +115,8 @@ namespace PCCenter
                 if (t == null) { DiagStatus.Text = "Outlook הקלאסי לא מותקן. השתמש ב-Gmail או ב'Outlook חדש / אחר'."; return; }
                 dynamic app = Activator.CreateInstance(t);
                 dynamic mail = app.CreateItem(0);
-                mail.Subject = "בדיקת תקלה - " + Path.GetFileNameWithoutExtension(_diagZip);
-                mail.Body = "מצורפת חבילת בדיקה שנוצרה על ידי PC Center.";
+                mail.Subject = "PC Center diagnostic - " + Path.GetFileNameWithoutExtension(_diagZip);
+                mail.Body = "Diagnostic bundle created by PC Center is attached.";
                 mail.Attachments.Add(_diagZip);
                 mail.Display();       // opens a draft only; the user sends it
                 DiagStatus.Text = "נפתחה טיוטה ב-Outlook עם הקובץ מצורף. כתוב נמען ושלח בעצמך.";
@@ -127,8 +127,8 @@ namespace PCCenter
         void OnDiagGmail(object sender, RoutedEventArgs e)
         {
             if (!ZipReady() || !ConfirmDiag("Gmail")) return;
-            string su = Uri.EscapeDataString("בדיקת תקלה - PC Center");
-            string body = Uri.EscapeDataString(BundleText(1200));
+            string su = Uri.EscapeDataString("PC Center diagnostic");
+            string body = Uri.EscapeDataString(BundleText(3000));
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://mail.google.com/mail/?view=cm&fs=1&su=" + su + "&body=" + body) { UseShellExecute = true });
             try { Clipboard.SetText(BundleText(100000)); } catch { }
             RevealZip();
@@ -143,7 +143,9 @@ namespace PCCenter
                 foreach (var en in z.Entries)
                     using (var r = new StreamReader(en.Open())) { sb.AppendLine("== " + en.Name + " =="); sb.AppendLine(r.ReadToEnd()); }
             string s = sb.ToString();
-            return s.Length > max ? s.Substring(0, max) + "\n[...קוצר, המלא בחבילה]" : s;
+            if (s.Length <= max) return s;
+            int cut = s.LastIndexOf('\n', max);
+            return s.Substring(0, cut > 0 ? cut : max) + "\n[truncated - full text is in the ZIP]";
         }
 
         void OnDiagMailto(object sender, RoutedEventArgs e)
@@ -151,7 +153,7 @@ namespace PCCenter
             if (!ZipReady() || !ConfirmDiag("תוכנת המייל")) return;
             try
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mailto:?subject=" + Uri.EscapeDataString("בדיקת תקלה - PC Center") + "&body=" + Uri.EscapeDataString(BundleText(1200))) { UseShellExecute = true });
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mailto:?subject=" + Uri.EscapeDataString("PC Center diagnostic") + "&body=" + Uri.EscapeDataString(BundleText(1800))) { UseShellExecute = true });
                 try { Clipboard.SetText(BundleText(100000)); } catch { }
                 RevealZip();
                 DiagStatus.Text = "נפתחה כתיבת מייל עם תקציר הבדיקה בגוף ההודעה (הטקסט המלא בלוח). אין צורך לצרף קובץ. שלח בעצמך.";

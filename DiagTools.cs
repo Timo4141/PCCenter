@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
@@ -135,7 +135,7 @@ namespace PCCenter
             if (found == 0) sb.AppendLine("No Application events mention this program in the last " + days + " days.");
             sb.AppendLine();
             sb.AppendLine("=== System summary ===");
-            sb.AppendLine(Redact(EventSummary.Build(days)));
+            sb.AppendLine(Redact(EventSummary.Build(days, true)));
             return sb.ToString();
         }
     }

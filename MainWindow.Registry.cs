@@ -130,10 +130,23 @@ namespace PCCenter
             Directory.CreateDirectory(RegBackupRoot);
             var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Choose a backup file to restore", Filter = "Registry (*.reg)|*.reg", InitialDirectory = RegBackupRoot };
             if (dlg.ShowDialog(this) != true) return;
-            if (MessageBox.Show(this, "Restore the key from the file?\n" + dlg.FileName + "\n\nA Windows confirmation prompt (UAC) will appear.", "Restore registry", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            string full = Path.GetFullPath(dlg.FileName);
+            if (!full.StartsWith(Path.GetFullPath(RegBackupRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !full.EndsWith(".reg", StringComparison.OrdinalIgnoreCase))
+            { RegStatus.Text = "Only backups created by PC Center (in the backups folder) can be restored."; return; }
+            // HKCU keys must be restored as the normal user: an elevated process may be a different admin account with its own HKCU hive.
+            bool userOnly = true;
             try
             {
-                var p = Process.Start(new ProcessStartInfo("reg.exe", "import \"" + dlg.FileName + "\"") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
+                foreach (var line in File.ReadLines(full))
+                    if (line.StartsWith("[", StringComparison.Ordinal) && !line.StartsWith("[HKEY_CURRENT_USER\\", StringComparison.OrdinalIgnoreCase) && !line.StartsWith("[-HKEY_CURRENT_USER\\", StringComparison.OrdinalIgnoreCase)) { userOnly = false; break; }
+            }
+            catch { userOnly = false; }
+            if (MessageBox.Show(this, "Restore the key from the file?\n" + full + (userOnly ? "" : "\n\nA Windows confirmation prompt (UAC) will appear."), "Restore registry", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            try
+            {
+                var psi = new ProcessStartInfo("reg.exe", "import \"" + full + "\"") { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
+                if (!userOnly) psi.Verb = "runas";
+                var p = Process.Start(psi);
                 p.WaitForExit(30000);
                 RegStatus.Text = p.ExitCode == 0 ? "The key was restored from the backup." : "Restore failed (code " + p.ExitCode + ").";
             }

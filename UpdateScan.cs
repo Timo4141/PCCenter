@@ -101,7 +101,7 @@ namespace PCCenter
         {
             var r = new UpdResult { When = DateTime.Now };
             try { r.Items.AddRange(ScanWindows()); } catch (Exception ex) { r.WinError = WinErr(ex); }
-            try { string err; r.Items.AddRange(ScanWinget(out err)); r.AppError = err ?? ""; } catch (Exception ex) { r.AppError = ex.Message; }
+            try { string err; var apps = ScanWinget(out err); if (err == null) MarkLeftovers(apps); r.Items.AddRange(apps); r.AppError = err ?? ""; } catch (Exception ex) { r.AppError = ex.Message; }
             r.Items = r.Items.OrderBy(i => i.Importance).ThenBy(i => i.Kind == "app" ? 1 : 0).ThenBy(i => i.Title).ToList();
             return r;
         }
@@ -301,6 +301,21 @@ namespace PCCenter
             }
         }
 
+        public static (uint code, string tail) UninstallApp(string id, string version)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) return (1, "Invalid app ID");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(version, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$")) return (1, "Invalid version");
+            var psi = new ProcessStartInfo("winget", "uninstall --id " + id + " --version " + version + " --exact --silent --accept-source-agreements --disable-interactivity")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+            using (var p = Process.Start(psi))
+            {
+                var o = p.StandardOutput.ReadToEndAsync();
+                if (!p.WaitForExit(900000)) { try { p.Kill(); } catch { } return (1, "Removal did not finish in time"); }
+                var last = o.Result.Replace("\r", "\n").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 3 && !l.All(ch => "-\\|/ █▒".Contains(ch))).LastOrDefault() ?? "";
+                return ((uint)p.ExitCode, last.Length > 160 ? last.Substring(0, 160) : last);
+            }
+        }
+
         // ---------- winget ----------
         static readonly string[] Internet = { "chrome", "firefox", "edge", "brave", "opera", "zoom", "teams", "java", "adobe", "acrobat", "reader", "thunderbird", "tor", "7-zip", "winrar", "putty", "openssl", "node", "python", "git" };
 
@@ -349,6 +364,70 @@ namespace PCCenter
             return list;
         }
 
+
+        /// <summary>An upgrade that never finishes because the new version was installed next to the old one (e.g. Python Launcher).
+        /// If the same winget ID is installed in a version that is already as new as the offered one, the old copy becomes a cleanup suggestion.</summary>
+        static void MarkLeftovers(List<UpdItem> list)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo("winget", "list --accept-source-agreements --disable-interactivity")
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+                string outp;
+                using (var p = Process.Start(psi))
+                {
+                    var o = p.StandardOutput.ReadToEndAsync();
+                    if (!p.WaitForExit(120000)) { try { p.Kill(); } catch { } return; }
+                    outp = o.Result;
+                }
+                var lines = outp.Replace("\r\n", "\n").Split('\n').Select(l => l.Contains('\r') ? l.Substring(l.LastIndexOf('\r') + 1) : l).ToList();
+                int h = lines.FindIndex(l => l.Contains("Id") && l.Contains("Version"));
+                if (h < 0) return;
+                string head = lines[h];
+                int cId = head.IndexOf("Id"), cVer = head.IndexOf("Version");
+                int cNext = new[] { head.IndexOf("Available"), head.IndexOf("Source") }.Where(x => x > cVer).DefaultIfEmpty(-1).Min();
+                int cSrc = head.IndexOf("Source");
+                var rows = new List<Tuple<string, string, string>>();   // name, id, version (winget source only)
+                for (int i = h + 2; i < lines.Count; i++)
+                {
+                    var l = lines[i];
+                    if (string.IsNullOrWhiteSpace(l) || l.Length <= cVer) continue;
+                    string name = Sub(l, 0, cId), id = Sub(l, cId, cVer), v = Sub(l, cVer, cNext > 0 ? cNext : l.Length);
+                    string src = cSrc > 0 ? Sub(l, cSrc, l.Length) : "";
+                    if (id == "" || v == "" || !src.Equals("winget", StringComparison.OrdinalIgnoreCase)) continue;
+                    rows.Add(Tuple.Create(name, id, v));
+                }
+                foreach (var g in rows.GroupBy(r => r.Item2, StringComparer.OrdinalIgnoreCase))
+                {
+                    var all = g.ToList();
+                    if (all.Select(r => r.Item3).Distinct(StringComparer.OrdinalIgnoreCase).Count() < 2) continue;
+                    if (System.Text.RegularExpressions.Regex.IsMatch(g.Key + " " + all[0].Item1, "Runtime|VCRedist|VCLibs|UI.Xaml|DotNet|.NET|Redistributable|Framework|Visual C|WebView|SDK|JDK|JRE|Java|Python.Python|NVIDIA|Driver|Microsoft.Edge|Windows", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;   // libraries and runtimes are installed side by side on purpose; apps may depend on the old ones
+                    var top = all.OrderByDescending(r => r.Item3, Comparer<string>.Create(VerCmp)).First();
+                    foreach (var old in all.Where(r => VerCmp(r.Item3, top.Item3) < 0))
+                    {
+                        list.RemoveAll(x => x.Kind == "app" && x.Id.Equals(g.Key, StringComparison.OrdinalIgnoreCase) && x.Current.Equals(old.Item3, StringComparison.OrdinalIgnoreCase));
+                        list.Add(new UpdItem
+                        {
+                            Id = g.Key, Title = old.Item1 == "" ? g.Key : old.Item1, Kind = "leftover", Current = old.Item3, Available = top.Item3, Importance = 2,
+                            Explain = "A newer version (" + top.Item3 + ") is already installed next to this one. The old copy is no longer needed and is safe to remove."
+                        });
+                    }
+                }
+            }
+            catch { }
+        }
+
+        static int VerCmp(string a, string b)
+        {
+            Func<string, int[]> parse = s => System.Text.RegularExpressions.Regex.Matches(s ?? "", @"\d+").Cast<System.Text.RegularExpressions.Match>().Take(5).Select(m => int.TryParse(m.Value, out var n) ? n : 0).ToArray();
+            var x = parse(a); var y = parse(b);
+            for (int i = 0; i < Math.Max(x.Length, y.Length); i++)
+            {
+                int xi = i < x.Length ? x[i] : 0, yi = i < y.Length ? y[i] : 0;
+                if (xi != yi) return xi.CompareTo(yi);
+            }
+            return 0;
+        }
         static bool Regex(string s, string p) { return System.Text.RegularExpressions.Regex.IsMatch(s, p); }
         static string Sub(string l, int a, int b) { if (a >= l.Length) return ""; b = Math.Min(b, l.Length); return b > a ? l.Substring(a, b - a).Trim() : ""; }
 

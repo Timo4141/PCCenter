@@ -190,6 +190,7 @@ namespace PCCenter
                 case "WUINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuInstall(p[1]) : "ERR|Capability not approved";
                 case "WUUNINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuUninstall(p[1]) : "ERR|Capability not approved";
                 case "APPUPGRADE": return caps.Contains(CapUpdates) && p.Length == 2 ? AppUpgrade(p[1]) : "ERR|Capability not approved";
+                case "APPUNINSTALL": return caps.Contains(CapUpdates) && p.Length == 3 ? AppUninstall(p[1], p[2]) : "ERR|Capability not approved";
             }
             return "ERR|Unknown command";
         }

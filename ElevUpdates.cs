@@ -168,6 +168,13 @@ namespace PCCenter
             }
         }
 
+
+        /// <summary>APPUNINSTALL|winget id|version. Reply: OK|exitCode|tail.</summary>
+        static string AppUninstall(string id, string ver)
+        {
+            var r = UpdateScan.UninstallApp(id, ver);
+            return "OK|" + r.code + "|" + Clean(r.tail);
+        }
         /// <summary>APPUPGRADE|winget id. Reply: OK|exitCode|tail.</summary>
         static string AppUpgrade(string id)
         {

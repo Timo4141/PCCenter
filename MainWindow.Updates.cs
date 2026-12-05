@@ -100,8 +100,8 @@ namespace PCCenter
             var r = _updRes;
             var vis = Vis;
             string when = r.When.Date == DateTime.Today ? "Today " + r.When.ToString("HH:mm") : r.When.ToString("dd/MM HH:mm");
-            int imp = vis.Count(i => i.Importance == 0);
-            UpdStatus.Text = "Last scan: " + when + " · " + (vis.Count == 0 ? "Everything is up to date" : "Found " + vis.Count + " updates" + (imp > 0 ? " (" + imp + " important)" : ""));
+            int imp = vis.Count(i => i.Importance == 0 && i.Kind != "leftover"); int nUpd = vis.Count(i => i.Kind != "leftover"), nOld = vis.Count - nUpd;
+            UpdStatus.Text = "Last scan: " + when + " · " + (nUpd == 0 ? "Everything is up to date" : "Found " + nUpd + " updates" + (imp > 0 ? " (" + imp + " important)" : "")) + (nOld > 0 ? " · " + nOld + " old version" + (nOld == 1 ? "" : "s") + " to remove" : "");
             foreach (var err in new[] { r.WinError, r.AppError }.Where(x => !string.IsNullOrEmpty(x)))
                 UpdList.Children.Add(new TextBlock { Text = "⚠ " + err, Foreground = new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C)), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
             if (vis.Count == 0 && string.IsNullOrEmpty(r.WinError) && string.IsNullOrEmpty(r.AppError))
@@ -129,15 +129,15 @@ namespace PCCenter
         UIElement UpdRow(UpdItem it)
         {
             Color c = it.Importance == 0 ? Color.FromRgb(0xE5, 0x5B, 0x5B) : it.Importance == 1 ? Color.FromRgb(0xE7, 0xB2, 0x4C) : Color.FromRgb(0x8A, 0x90, 0xA0);
-            string lab = it.Importance == 0 ? "Important" : it.Importance == 1 ? "Recommended" : "Optional";
-            string kind = it.Kind == "app" ? "App" : it.Kind == "driver" ? "Driver" : "Windows";
+            string lab = it.Kind == "leftover" ? "Cleanup" : it.Importance == 0 ? "Important" : it.Importance == 1 ? "Recommended" : "Optional";
+            string kind = it.Kind == "leftover" ? "Old version" : it.Kind == "app" ? "App" : it.Kind == "driver" ? "Driver" : "Windows";
             var g = new Grid { Margin = new Thickness(0, 6, 0, 6) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             string key = UKey(it);
             if (!_updSel.ContainsKey(key)) _updSel[key] = it.Importance <= 1 && it.Kind != "driver";
-            var cb = new CheckBox { IsChecked = _updSel[key], VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 8, 0) };
+            var cb = new CheckBox { IsChecked = _updSel[key], VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 8, 0), Visibility = it.Kind == "leftover" ? Visibility.Hidden : Visibility.Visible };
             cb.Checked += (s, e) => { _updSel[key] = true; UpdateSelUi(); }; cb.Unchecked += (s, e) => { _updSel[key] = false; UpdateSelUi(); };
             g.Children.Add(cb);
             var badge = new Border
@@ -150,8 +150,8 @@ namespace PCCenter
             g.Children.Add(badge);
             var sp = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
             Grid.SetColumn(sp, 2);
-            sp.Children.Add(new TextBlock { Text = it.Title + (it.Kind == "app" ? "" : it.Kb != "" && !it.Title.Contains(it.Kb) ? "  (" + it.Kb + ")" : ""), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + it.Current + " → " + it.Available : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
+            sp.Children.Add(new TextBlock { Text = it.Title + (it.Kind == "app" || it.Kind == "leftover" ? "" : it.Kb != "" && !it.Title.Contains(it.Kb) ? "  (" + it.Kb + ")" : ""), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + it.Current + " → " + it.Available : it.Kind == "leftover" ? " · " + it.Current + " (newer: " + it.Available + ")" : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
             sp.Children.Add(new TextBlock { Text = it.Explain, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
             var acts = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             if (it.Kind == "app")
@@ -160,6 +160,12 @@ namespace PCCenter
                 var b = new Button { Content = "Copy update command", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0) };
                 b.Click += (s, e) => { try { Clipboard.SetText(cmd); b.Content = "Copied ✓"; } catch { } };
                 acts.Children.Add(b);
+            }
+            if (it.Kind == "leftover")
+            {
+                var rm = new Button { Content = "Uninstall old version", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0), BorderBrush = new SolidColorBrush(Color.FromRgb(0x4C, 0xC3, 0x8A)) };
+                rm.Click += async (s, e) => await RemoveLeftover(it, rm);
+                acts.Children.Add(rm);
             }
             var hide = new Button { Content = "Hide from list", Padding = new Thickness(10, 3, 10, 3), ToolTip = "The update will no longer be shown or included in installation. You can restore it with the button at the bottom of the list." };
             hide.Click += (s, e) => { _upd.Hidden.Add(key); UpdateStore.SaveSettings(_upd); RenderUpdates(); };

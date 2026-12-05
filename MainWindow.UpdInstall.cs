@@ -69,7 +69,7 @@ namespace PCCenter
         List<UpdItem> Selected()
         {
             if (_updRes == null) return new List<UpdItem>();
-            return Vis.Where(i => _updSel.TryGetValue(UKey(i), out var b) && b).ToList();
+            return Vis.Where(i => i.Kind != "leftover" && _updSel.TryGetValue(UKey(i), out var b) && b).ToList();
         }
 
         /// <summary>Makes sure the helper is running with the update and restore-point capabilities for at least this long. Returns null or a Hebrew error.</summary>

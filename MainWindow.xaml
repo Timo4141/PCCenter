@@ -244,7 +244,10 @@
         </Border>
         </StackPanel></ScrollViewer>
         </TabItem>
-        <TabItem Header="רשת">         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <TabItem Header="רשת">
+        <TabControl>
+        <TabItem Header="מהירות">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
         <!-- Network (auto-detected) -->
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
             <StackPanel>
@@ -334,6 +337,97 @@
             </StackPanel>
         </Border>
         </StackPanel></ScrollViewer>
+        </TabItem>
+        <TabItem Header="ניטור">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <Border x:Name="MonBanner" Visibility="Collapsed" BorderThickness="1" CornerRadius="8" Margin="18,14,18,0" Padding="12,8">
+            <DockPanel>
+                <Button DockPanel.Dock="Left" Content="✕" Padding="8,0" Click="OnMonBannerClose" Background="Transparent" BorderThickness="0"/>
+                <TextBlock x:Name="MonBannerText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,12,18,6" Padding="14">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8" LastChildFill="False">
+                    <TextBlock Text="מכשירים וכתובות במעקב" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="MonCount" DockPanel.Dock="Left" Foreground="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="22"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="80"/>
+                        <ColumnDefinition Width="50"/>
+                        <ColumnDefinition Width="60"/>
+                        <ColumnDefinition Width="34"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="1" Text="שם" Foreground="{StaticResource Dim}" FontSize="11"/>
+                    <TextBlock Grid.Column="2" Text="5 דקות אחרונות" Foreground="{StaticResource Dim}" FontSize="11"/>
+                    <TextBlock Grid.Column="3" Text="תגובה" Foreground="{StaticResource Dim}" FontSize="11"/>
+                    <TextBlock Grid.Column="4" Text="זמינות" Foreground="{StaticResource Dim}" FontSize="11"/>
+                    <TextBlock Grid.Column="5" Text="התראה" Foreground="{StaticResource Dim}" FontSize="11"/>
+                </Grid>
+                <ItemsControl x:Name="MonList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#1D2029" CornerRadius="8" Padding="0,8" Margin="0,2">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="80"/>
+                                        <ColumnDefinition Width="50"/>
+                                        <ColumnDefinition Width="60"/>
+                                        <ColumnDefinition Width="34"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse Width="10" Height="10" Fill="{Binding Dot}" HorizontalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Host}" Foreground="{StaticResource Dim}" FontSize="11" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                    <Grid Grid.Column="2" Height="24" Margin="0,0,10,0" FlowDirection="LeftToRight" VerticalAlignment="Center">
+                                        <Polyline Points="{Binding Points}" Stroke="{Binding Dot}" StrokeThickness="1.5" StrokeLineJoin="Round" HorizontalAlignment="Left"/>
+                                    </Grid>
+                                    <TextBlock Grid.Column="3" Text="{Binding Lat}" FlowDirection="LeftToRight" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock Grid.Column="4" Text="{Binding Up}" FlowDirection="LeftToRight" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Dim}" Margin="0,0,8,0"/>
+                                    <CheckBox Grid.Column="5" IsChecked="{Binding Alert, Mode=TwoWay}" Click="OnMonAlertClick" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              ToolTip="התראה כשהמכשיר מתנתק או חוזר"/>
+                                    <Button Grid.Column="6" Content="✕" Tag="{Binding}" Click="OnMonDelete" Background="Transparent" Padding="6,2" VerticalAlignment="Center" ToolTip="הסר מהמעקב"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="הוספת מכשיר או כתובת" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="שם (לא חובה)" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,0,3"/>
+                        <TextBox x:Name="MonName" Height="30" FontSize="13" VerticalContentAlignment="Center" Margin="0,0,8,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="כתובת (IP או שם)" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,0,3"/>
+                        <TextBox x:Name="MonHost" Height="30" FontSize="13" VerticalContentAlignment="Center" FlowDirection="LeftToRight" Margin="0,0,8,0"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="הוסף" Padding="18,4" VerticalAlignment="Bottom" Height="30" Click="OnMonAdd" BorderBrush="{StaticResource Accent}"/>
+                </Grid>
+                <TextBlock x:Name="MonHint" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="הרשימה נשמרת במחשב. כשמכשיר לא עונה 3 בדיקות ברצף תופיע התראה, וגם כשהוא חוזר."/>
+            </StackPanel>
+        </Border>
+        </StackPanel></ScrollViewer>
+        </TabItem>
+        </TabControl>
         </TabItem>
         <TabItem Header="לוגים">         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">

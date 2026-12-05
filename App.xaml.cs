@@ -11,6 +11,8 @@ namespace PCCenter
         public static bool Quitting;
         /// <summary>--preview: runs next to the installed copy without touching it (own mutex, no tray, no autostart, no mode changes).</summary>
         public static bool Preview;
+        /// <summary>Shows a Windows balloon notification from the tray icon (null in preview, where there is no tray).</summary>
+        public static Action<string, string> NotifyHook;
 
         Mutex _mutex;
         EventWaitHandle _showSignal;
@@ -77,6 +79,7 @@ namespace PCCenter
                 ContextMenuStrip = menu
             };
             _tray.MouseClick += (s, a) => { if (a.Button == Forms.MouseButtons.Left) ShowWindow(); };
+            NotifyHook = (title, text) => _tray.ShowBalloonTip(6000, title, text, Forms.ToolTipIcon.Warning);
         }
 
         void ShowWindow()

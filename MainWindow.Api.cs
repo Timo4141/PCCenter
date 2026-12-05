@@ -58,7 +58,7 @@ namespace PCCenter
         void ApplyApi()
         {
             _apiErr = null;
-            if (_adv.ApiOn) _apiErr = _api.Start(ApiPort, _apiToken, HandleApi); else _api.Stop();
+            if (_adv.ApiOn && !Policy.DisableApi) _apiErr = _api.Start(ApiPort, _apiToken, HandleApi); else _api.Stop();
             UpdateApiUi();
         }
 
@@ -71,7 +71,11 @@ namespace PCCenter
                     + (_adv.ApiActions ? "  ·  פעולות מופעלות" : "  ·  קריאה בלבד");
             else ApiStatus.Text = "כבוי";
             ApiTokenText.Text = ApiShowToken.IsChecked == true ? _apiToken : new string('•', 24);
-            ApiActions.IsEnabled = _adv.ApiOn;
+            ApiActions.IsEnabled = _adv.ApiOn && !Policy.ApiReadOnly;
+            ApiOn.IsEnabled = !Policy.DisableApi;
+            if (Policy.DisableApi) ApiStatus.Text = "כבוי. " + Policy.LockedText + ".";
+            else if (Policy.ApiReadOnly && _api.Running) ApiStatus.Text += "  ·  " + Policy.LockedText + " (קריאה בלבד)";
+            if (ApiShowToken.IsChecked == true && (DateTime.Now - _tokenShownAt).TotalSeconds > 60) { ApiShowToken.IsChecked = false; ApiTokenText.Text = new string((char)8226, 24); }
         }
 
         void OnApiOn(object sender, RoutedEventArgs e)
@@ -107,9 +111,30 @@ namespace PCCenter
             SaveAdv(); UpdateApiUi();
         }
 
-        void OnApiShow(object sender, RoutedEventArgs e) { UpdateApiUi(); }
+        DateTime _verifiedAt = DateTime.MinValue, _tokenShownAt = DateTime.MinValue;
 
-        void OnApiCopyToken(object sender, RoutedEventArgs e) { try { Clipboard.SetText(_apiToken); ApiStatus.Text = "הטוקן הועתק ללוח. אל תשתף אותו."; } catch { } }
+        /// <summary>Asks Windows to confirm that the person at the keyboard is allowed (UAC consent / admin credentials / Windows Hello).</summary>
+        bool VerifyOwner()
+        {
+            if ((DateTime.Now - _verifiedAt).TotalSeconds < 60) return true;
+            try
+            {
+                var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath, "--verify") { Verb = "runas", UseShellExecute = true });
+                p.WaitForExit(120000);
+                if (p.ExitCode == 0) { _verifiedAt = DateTime.Now; return true; }
+            }
+            catch { }
+            ApiStatus.Text = "האימות בוטל. הטוקן לא הוצג.";
+            return false;
+        }
+
+        void OnApiShow(object sender, RoutedEventArgs e)
+        {
+            if (ApiShowToken.IsChecked == true) { if (!VerifyOwner()) { ApiShowToken.IsChecked = false; return; } _tokenShownAt = DateTime.Now; }
+            UpdateApiUi();
+        }
+
+        void OnApiCopyToken(object sender, RoutedEventArgs e) { if (!VerifyOwner()) return; try { Clipboard.SetText(_apiToken); ApiStatus.Text = "הטוקן הועתק ללוח. אל תשתף אותו."; } catch { } }
 
         void OnApiNewToken(object sender, RoutedEventArgs e)
         {
@@ -178,6 +203,9 @@ namespace PCCenter
             {
                 switch (path)
                 {
+                    case "/metrics":
+                        if (!_cs.PromOn || Policy.DisableOutbound) return (404, new { error = "metrics endpoint is off" });
+                        return (200, Ui(() => Prometheus()));
                     case "/v1/capabilities": return (200, Capabilities());
                     case "/v1/openapi.json": return (200, OpenApi());
                     case "/v1/status": return (200, Ui(() => Status()));
@@ -195,7 +223,7 @@ namespace PCCenter
             }
             if (method == "POST" && path.StartsWith("/v1/actions/"))
             {
-                if (!_adv.ApiActions) return (403, new { error = "actions are disabled in PC Center (Advanced tab). Read endpoints still work." });
+                if (!_adv.ApiActions || Policy.ApiReadOnly) return (403, new { error = "actions are disabled (Advanced tab or organisation policy). Read endpoints still work." });
                 JsonElement j; try { j = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body).RootElement; } catch { return (400, new { error = "invalid JSON" }); }
                 switch (path)
                 {
@@ -326,6 +354,25 @@ namespace PCCenter
                 interval_minutes = 1,
                 points = pts.Where((x, i) => i % step == 0).Select(x => new { t = x.T.ToString("s"), cpu = Math.Round(x.Cpu, 1), ram = Math.Round(x.Ram, 1), c_free_gb = Math.Round(x.Free, 1) }).ToList()
             };
+        }
+    }
+}
+
+namespace PCCenter
+{
+    public partial class MainWindow
+    {
+        /// <summary>Disables controls that an organisation policy has taken over.</summary>
+        void ApplyPolicyLocks()
+        {
+            if (!Policy.Any) return;
+            if (Policy.DisableSettingsExport) { BtnExport.IsEnabled = false; BtnImport.IsEnabled = false; BackupStatus.Text = Policy.LockedText + ": ייצוא וייבוא הגדרות חסומים."; }
+            if (Policy.DisableWidget) { _loadingAdv = true; WidgetOn.IsChecked = false; WidgetOn.IsEnabled = false; _loadingAdv = false; CloseWidget(); WidgetOn.ToolTip = Policy.LockedText; }
+            if (Policy.DisableElevation) { BtnElev.IsEnabled = false; BtnSuper.IsEnabled = false; BtnElev.ToolTip = BtnSuper.ToolTip = Policy.LockedText; }
+            if (Policy.DisableUpdateCheck) { WeeklyUpdate.IsEnabled = false; }
+            if (Policy.DisableApi) { _loadingAdv = true; ApiOn.IsChecked = false; ApiActions.IsChecked = false; _loadingAdv = false; }
+            if (Policy.ApiReadOnly) { _loadingAdv = true; ApiActions.IsChecked = false; _loadingAdv = false; }
+            UpdateApiUi();
         }
     }
 }

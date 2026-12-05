@@ -123,9 +123,10 @@ namespace PCCenter
         {
             try
             {
-                var json = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(body, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+                bool text = body is string;
+                var json = Encoding.UTF8.GetBytes(text ? (string)body : JsonSerializer.Serialize(body, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
                 c.Response.StatusCode = status;
-                c.Response.ContentType = "application/json; charset=utf-8";
+                c.Response.ContentType = text ? "text/plain; version=0.0.4; charset=utf-8" : "application/json; charset=utf-8";
                 c.Response.Headers["Cache-Control"] = "no-store";
                 c.Response.ContentLength64 = json.Length;
                 c.Response.OutputStream.Write(json, 0, json.Length);

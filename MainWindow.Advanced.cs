@@ -38,6 +38,7 @@ namespace PCCenter
 
         async void OnElevate(object sender, RoutedEventArgs e)
         {
+            if (Policy.DisableElevation) { ElevStatusLocked(); return; }
             var caps = new List<string>();
             if (CapStartup.IsChecked == true) caps.Add(Elevation.CapStartup);
             if (CapRestore.IsChecked == true) caps.Add(Elevation.CapRestore);
@@ -46,9 +47,12 @@ namespace PCCenter
             if (caps.Count == 0) { ElevStatus.Text = "סמן לפחות יכולת אחת."; return; }
             await StartElevation(caps, false);
         }
+        void ElevStatusLocked() { MessageBox.Show(this, Policy.LockedText + ": הרחבת הרשאות חסומה בארגון.", "PC Center", MessageBoxButton.OK, MessageBoxImage.Information); }
+
 
         async void OnSuper(object sender, RoutedEventArgs e)
         {
+            if (Policy.DisableElevation) { ElevStatusLocked(); return; }
             string msg = "מצב SUPER POWER מפעיל את כל היכולות בבת אחת למשך " + ElevMinutes() + " דקות, ואחר כך נסגר לבד.\n\n" +
                          "בזמן הזה כל פעולה שהתוכנה מבקשת רצה עם הרשאות מנהל. החלון יסומן במסגרת אדומה.\n\nלהמשיך? יופיע חלון אישור של ווינדוס (UAC).";
             if (MessageBox.Show(this, msg, "SUPER POWER", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;

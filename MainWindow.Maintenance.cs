@@ -78,6 +78,7 @@ namespace PCCenter
         void PeriodicChecks()
         {
             if (App.Preview) return;      // the installed copy does the real reminders
+            if (Policy.DisableUpdateCheck) return;
             if (_adv.WeeklyReminder && DateTime.Now - _adv.LastReminder > TimeSpan.FromDays(7))
             {
                 _adv.LastReminder = DateTime.Now; SaveAdv();
@@ -91,6 +92,7 @@ namespace PCCenter
 
         async void OnCheckUpdate(object sender, RoutedEventArgs e)
         {
+            if (Policy.DisableUpdateCheck) { UpdateStatus.Text = Policy.LockedText + ": בדיקת עדכונים חסומה."; return; }
             UpdateStatus.Text = "בודק...";
             BtnOpenRelease.Visibility = Visibility.Collapsed;
             try

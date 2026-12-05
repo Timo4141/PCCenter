@@ -934,10 +934,54 @@
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
             <StackPanel>
+                <TextBlock Text="חיבורים החוצה: בית חכם וניטור מרכזי" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Dim}" Text="שולחים החוצה רק מדדים: עומס מעבד וזיכרון, מקום פנוי, טמפרטורת GPU, מצב המחשב ואזהרות. בלי סיסמאות, טוקנים, תוכן קבצים או שורות פקודה. הכול כבוי כברירת מחדל. סיסמאות וסודות נשמרים מוצפנים ולא נכנסים לגיבוי."/>
+                <TextBlock x:Name="OutPolicyNote" Foreground="#E7B24C" Margin="0,6,0,0" Visibility="Collapsed"/>
+
+                <TextBlock Text="MQTT (Home Assistant ובתים חכמים אחרים)" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                <CheckBox x:Name="MqttOn" Content="שלח מדדים ל-MQTT, עם גילוי אוטומטי ב-Home Assistant" Foreground="{StaticResource Fg}" Checked="OnOutChanged" Unchecked="OnOutChanged"/>
+                <WrapPanel Margin="0,6,0,0" FlowDirection="LeftToRight">
+                    <TextBox x:Name="MqttHost" Width="170" Margin="0,0,6,6" ToolTip="כתובת הברוקר (מארח)" Tag="host"/>
+                    <TextBox x:Name="MqttPort" Width="60" Margin="0,0,6,6" ToolTip="פורט (1883, או 8883 עם TLS)"/>
+                    <TextBox x:Name="MqttUser" Width="120" Margin="0,0,6,6" ToolTip="שם משתמש (אופציונלי)"/>
+                    <PasswordBox x:Name="MqttPass" Width="120" Margin="0,0,6,6" ToolTip="סיסמה (נשמרת מוצפנת)"/>
+                    <TextBox x:Name="MqttPrefix" Width="100" Margin="0,0,6,6" ToolTip="קידומת נושאים"/>
+                    <CheckBox x:Name="MqttTls" Content="TLS" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                </WrapPanel>
+
+                <TextBlock Text="Webhook (שליחת JSON חתום)" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                <CheckBox x:Name="WebhookOn" Content="שלח מדדים לכתובת, כל כמה דקות, עם חתימה HMAC-SHA256 בכותרת X-PCCenter-Signature" Foreground="{StaticResource Fg}" Checked="OnOutChanged" Unchecked="OnOutChanged"/>
+                <WrapPanel Margin="0,6,0,0" FlowDirection="LeftToRight">
+                    <TextBox x:Name="WebhookUrl" Width="320" Margin="0,0,6,6" ToolTip="https://... (http מותר רק למחשב הזה או לרשת פרטית)"/>
+                    <PasswordBox x:Name="WebhookSecret" Width="140" Margin="0,0,6,6" ToolTip="סוד לחתימה (נשמר מוצפן)"/>
+                    <TextBox x:Name="WebhookMinutes" Width="40" Margin="0,0,6,6" ToolTip="דקות בין שליחות"/>
+                </WrapPanel>
+
+                <TextBlock Text="Syslog (ל-SIEM ולמערכות ניטור)" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                <CheckBox x:Name="SyslogOn" Content="שלח הודעות Syslog (RFC 5424) כל כמה דקות, ובכל פעם שמופיעה אזהרה" Foreground="{StaticResource Fg}" Checked="OnOutChanged" Unchecked="OnOutChanged"/>
+                <WrapPanel Margin="0,6,0,0" FlowDirection="LeftToRight">
+                    <TextBox x:Name="SyslogHost" Width="170" Margin="0,0,6,6" ToolTip="כתובת שרת ה-Syslog"/>
+                    <TextBox x:Name="SyslogPort" Width="60" Margin="0,0,6,6" ToolTip="פורט (514)"/>
+                    <CheckBox x:Name="SyslogTcp" Content="TCP (ברירת מחדל UDP)" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Margin="0,0,6,6"/>
+                    <TextBox x:Name="SyslogMinutes" Width="40" Margin="0,0,6,6" ToolTip="דקות בין שליחות"/>
+                </WrapPanel>
+
+                <TextBlock Text="Prometheus" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                <CheckBox x:Name="PromOn" Content="חשוף נקודת /metrics (דורש שה-API מופעל, עם אותו טוקן כ-Bearer)" Foreground="{StaticResource Fg}" Checked="OnOutChanged" Unchecked="OnOutChanged"/>
+
+                <WrapPanel Margin="0,10,0,0">
+                    <Button Content="שמור" Padding="14,6" Margin="0,0,8,6" Click="OnOutSave"/>
+                    <Button Content="שלח בדיקה עכשיו" Padding="14,6" Margin="0,0,8,6" Click="OnOutTest"/>
+                </WrapPanel>
+                <TextBlock x:Name="OutStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
                 <TextBlock Text="גיבוי הגדרות" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <WrapPanel>
-                    <Button Content="ייצא הגדרות" Padding="14,6" Margin="0,0,8,6" Click="OnBackupExport"/>
-                    <Button Content="ייבא הגדרות" Padding="14,6" Margin="0,0,8,6" Click="OnBackupImport"/>
+                    <Button x:Name="BtnExport" Content="ייצא הגדרות" Padding="14,6" Margin="0,0,8,6" Click="OnBackupExport"/>
+                    <Button x:Name="BtnImport" Content="ייבא הגדרות" Padding="14,6" Margin="0,0,8,6" Click="OnBackupImport"/>
                 </WrapPanel>
                 <TextBlock x:Name="BackupStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"
                            Text="נשמרים ניטור הרשת, החיבורים השמורים וההעדפות. טוקנים וסיסמאות אף פעם לא נשמרים בגיבוי."/>

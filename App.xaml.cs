@@ -25,6 +25,17 @@ namespace PCCenter
         {
             base.OnStartup(e);
 
+            if (e.Args.Length > 0 && e.Args[0] == "--verify")
+            {
+                Environment.Exit(0);      // started elevated by the user's own UAC consent: exit code 0 proves it
+                return;
+            }
+            if (e.Args.Length > 0 && e.Args[0] == "--report")
+            {
+                Environment.Exit(Report.Run(e.Args));
+                return;
+            }
+
             if (e.Args.Length > 0 && e.Args[0] == "--helper")
             {
                 Elevation.RunHelper(e.Args);      // elevated helper: no window, no tray, no single-instance lock

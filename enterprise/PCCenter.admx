@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces><target prefix="pccenter" namespace="PCCenter.Policies"/></policyNamespaces>
+  <resources minRequiredRevision="1.0"/>
+  <categories><category name="PCCenter" displayName="$(string.Cat)"/></categories>
+  <policies>
+    <policy name="DisableApi" class="Machine" displayName="$(string.DisableApi)" explainText="$(string.DisableApi_Help)" key="SOFTWARE\Policies\PCCenter" valueName="DisableApi">
+      <parentCategory ref="PCCenter"/><supportedOn ref="windows:SUPPORTED_Windows10"/><enabledValue><decimal value="1"/></enabledValue><disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+    <policy name="ApiReadOnly" class="Machine" displayName="$(string.ApiReadOnly)" explainText="$(string.ApiReadOnly_Help)" key="SOFTWARE\Policies\PCCenter" valueName="ApiReadOnly">
+      <parentCategory ref="PCCenter"/><supportedOn ref="windows:SUPPORTED_Windows10"/><enabledValue><decimal value="1"/></enabledValue><disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+    <policy name="DisableWidget" class="Machine" displayName="$(string.DisableWidget)" explainText="$(string.DisableWidget_Help)" key="SOFTWARE\Policies\PCCenter" valueName="DisableWidget">
+      <parentCategory ref="PCCenter"/><supportedOn ref="windows:SUPPORTED_Windows10"/><enabledValue><decimal value="1"/></enabledValue><disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+    <policy name="DisableUpdateCheck" class="Machine" displayName="$(string.DisableUpdateCheck)" explainText="$(string.DisableUpdateCheck_Help)" key="SOFTWARE\Policies\PCCenter" valueName="DisableUpdateCheck">
+      <parentCategory ref="PCCenter"/><supportedOn ref="windows:SUPPORTED_Windows10"/><enabledValue><decimal value="1"/></enabledValue><disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+    <policy name="DisableOutbound" class="Machine" displayName="$(string.DisableOutbound)" explainText="$(string.DisableOutbound_Help)" key="SOFTWARE\Policies\PCCenter" valueName="DisableOutbound">
+      <parentCategory ref="PCCenter"/><supportedOn ref="windows:SUPPORTED_Windows10"/><enabledValue><decimal value="1"/></enabledValue><disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+    <policy name="DisableElevation" class="Machine" displayName="$(string.DisableElevation)" explainText="$(string.DisableElevation_Help)" key="SOFTWARE\Policies\PCCenter" valueName="DisableElevation">
+      <parentCategory ref="PCCenter"/><supportedOn ref="windows:SUPPORTED_Windows10"/><enabledValue><decimal value="1"/></enabledValue><disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+    <policy name="DisableSettingsExport" class="Machine" displayName="$(string.DisableSettingsExport)" explainText="$(string.DisableSettingsExport_Help)" key="SOFTWARE\Policies\PCCenter" valueName="DisableSettingsExport">
+      <parentCategory ref="PCCenter"/><supportedOn ref="windows:SUPPORTED_Windows10"/><enabledValue><decimal value="1"/></enabledValue><disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

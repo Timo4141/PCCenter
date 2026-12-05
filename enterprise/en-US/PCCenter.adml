@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>PC Center</displayName><description>Policies for PC Center</description>
+  <resources><stringTable>
+    <string id="Cat">PC Center</string>
+    <string id="DisableApi">Block the local API</string>
+    <string id="DisableApi_Help">When enabled, the local API for AI tools cannot be turned on by users.</string>
+    <string id="ApiReadOnly">Force the local API to read-only</string>
+    <string id="ApiReadOnly_Help">When enabled, API actions (changing PC mode, opening tabs, widget) are blocked even if the user allowed them.</string>
+    <string id="DisableWidget">Block the desktop widget</string>
+    <string id="DisableWidget_Help">When enabled, the desktop widget is hidden and cannot be turned on.</string>
+    <string id="DisableUpdateCheck">Block update checks</string>
+    <string id="DisableUpdateCheck_Help">When enabled, PC Center does not contact GitHub to check for updates. Use this when updates are deployed centrally.</string>
+    <string id="DisableOutbound">Block outbound connectors (MQTT, webhook, syslog, Prometheus)</string>
+    <string id="DisableOutbound_Help">When enabled, PC Center never sends data to external services.</string>
+    <string id="DisableElevation">Block elevated helper (SUPER POWER)</string>
+    <string id="DisableElevation_Help">When enabled, users cannot start the elevated helper from PC Center.</string>
+    <string id="DisableSettingsExport">Block settings export and import</string>
+    <string id="DisableSettingsExport_Help">When enabled, the export and import buttons are disabled.</string>
+  </stringTable></resources>
+</policyDefinitionResources>

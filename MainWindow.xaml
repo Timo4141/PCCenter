@@ -751,6 +751,7 @@
                 <WrapPanel>
                     <Button Content="הצג תוכנות שקרסו" Padding="14,6" Margin="0,0,8,6" Click="OnDiagLoad" BorderBrush="#4CC38A"/>
                     <Button Content="בחר תוכנה דרך סייר הקבצים..." Padding="14,6" Margin="0,0,8,6" Click="OnDiagPick"/>
+                    <Button Content="מחק את כל הקבצים בתיקיית החבילות" Padding="14,6" Margin="0,0,8,6" Click="OnDiagClean" BorderBrush="#E5484D"/>
                 </WrapPanel>
                 <ItemsControl x:Name="CrashList">
                     <ItemsControl.ItemTemplate>

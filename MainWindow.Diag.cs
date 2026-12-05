@@ -71,11 +71,28 @@ namespace PCCenter
 
         void RevealZip()
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + Path.GetDirectoryName(_diagZip) + "\"") { UseShellExecute = false }); DiagStatus.Text += "  (התיקייה: " + Path.GetDirectoryName(_diagZip) + ")"; }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "/select,\"" + _diagZip + "\"") { UseShellExecute = false }); DiagStatus.Text += "  (הקובץ המסומן בתיקייה: " + Path.GetFileName(_diagZip) + ")"; }
             catch (Exception ex) { DiagStatus.Text = "לא הצלחתי לפתוח את התיקייה: " + ex.Message; }
         }
 
         void OnDiagFolder(object sender, RoutedEventArgs e) { if (ZipReady()) RevealZip(); }
+
+        void OnDiagClean(object sender, RoutedEventArgs e)
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCCenter", "diagnostics");
+            if (!Directory.Exists(dir)) { DiagStatus.Text = "התיקייה ריקה או לא קיימת."; return; }
+            var files = Directory.GetFiles(dir);
+            long size = files.Sum(f => new FileInfo(f).Length);
+            if (files.Length == 0) { DiagStatus.Text = "התיקייה כבר ריקה."; return; }
+            string msg = "למחוק את כל ‎" + files.Length + " הקבצים בתיקיית חבילות הבדיקה?\n" + dir + "\n\n" + string.Join("\n", files.Take(8).Select(f => " - " + Path.GetFileName(f))) +
+                         (files.Length > 8 ? "\n ... ועוד " + (files.Length - 8) : "") + "\n\nהמחיקה סופית. חבילות שכבר נשלחו לא מושפעות.";
+            if (MessageBox.Show(this, msg, "ניקוי תיקיית חבילות", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            int ok = 0, fail = 0;
+            foreach (var f in files) { try { File.Delete(f); ok++; } catch { fail++; } }
+            foreach (var d in Directory.GetDirectories(dir)) { try { Directory.Delete(d, true); } catch { } }
+            _diagZip = null; DiagActions.Visibility = Visibility.Collapsed; DiagFiles.Text = "";
+            DiagStatus.Text = "נמחקו ‎" + ok + " קבצים" + (fail > 0 ? ", ‎" + fail + " לא נמחקו (בשימוש)." : ".");
+        }
 
         bool ZipReady()
         {

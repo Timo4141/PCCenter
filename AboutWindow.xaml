@@ -18,6 +18,9 @@
             <TextBlock Text="Paths" Foreground="{StaticResource Dim}" Margin="0,16,0,0"/>
             <TextBlock x:Name="Paths" FontSize="12" TextWrapping="Wrap"/>
             <Button Content="Close" Width="100" Height="34" Margin="0,18,0,0" HorizontalAlignment="Left" IsDefault="True" IsCancel="True" Click="OnClose"/>
+            <TextBlock x:Name="CoffeeText" TextWrapping="Wrap" LineHeight="22" Margin="0,16,0,0" Foreground="{StaticResource Dim}" Visibility="Collapsed"
+                       Text="Free for everyone, including companies. If PC Center helps you or your organization, I would love a coffee. All my coffee went into building it."/>
+            <Button x:Name="CoffeeBtn" Content="Buy me a coffee" Width="150" Height="32" Margin="0,8,0,0" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnCoffee"/>
         </StackPanel>
     </StackPanel>
 </Window>

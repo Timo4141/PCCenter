@@ -12,6 +12,8 @@ A single Windows tool that keeps an eye on your PC and helps you maintain it: li
 - **Updates**: daily scan of Windows Update and winget apps, plain-language recommendations, install now or scheduled, restore point first, verification afterwards, 7-day rollback, restart advisor (laptop / desktop / server aware).
 - **Advanced**: optional elevated helper (one UAC prompt, fixed command set, auto-expires), local read-only API for AI tools (off by default, loopback only, token protected), desktop widget, settings export.
 
+Full guide: [MANUAL.md](MANUAL.md).
+
 ## Safety model
 
 - The main app never runs as administrator. Admin actions go through a small helper started on demand (UAC), which accepts only a fixed list of commands over a named pipe and exits when its time runs out.

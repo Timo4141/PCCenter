@@ -22,5 +22,14 @@ $s.TargetPath = Join-Path $dest 'PCCenter.exe'
 $s.WorkingDirectory = $dest
 $s.Save()
 
+# Optional: PawnIO (signed read-only hardware driver) enables CPU temperature, fans and board sensors
+# in the Advanced tab. Needs admin (UAC prompt), so it is only done after an explicit yes.
+if (-not (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\PawnIO')) {
+    $a = Read-Host 'Install the PawnIO driver for CPU/fan sensors (winget namazso.PawnIO, UAC prompt)? [y/N]'
+    if ($a -match '^[yY]') {
+        winget install namazso.PawnIO --accept-package-agreements --accept-source-agreements
+    }
+}
+
 Start-Process (Join-Path $dest 'PCCenter.exe')
 "Installed: $dest"

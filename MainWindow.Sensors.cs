@@ -50,7 +50,8 @@ namespace PCCenter
                 var rows = (r.Length > 1 ? r[1] : "").Split(new[] { '~' }, StringSplitOptions.RemoveEmptyEntries)
                     .Select(x => x.Split('^')).Where(f => f.Length == 4)
                     .Where(f => !f[2].Contains("Warning Temperature") && !f[2].Contains("Critical Temperature"))   // static thresholds, not live readings
-                    .Where(f => !(f[1] == "Power" && f[3] == "0"))                                              // 0 W = driver not reading
+                    .Where(f => !f[2].Contains("Distance to TjMax") && !f[2].Contains("Sensor Resolution") && !f[2].Contains("Thermal Sensor"))   // derived values / DIMM limits
+                    .Where(f => !(f[1] == "Power" && f[3] == "0"))                                             // 0 W = driver not reading
                     .Select(f => new SensorRow
                     {
                         Group = f[0] + " · " + (f[1] == "Temperature" ? "טמפרטורה" : f[1] == "Fan" ? "מאוורר" : "הספק"),

@@ -98,24 +98,33 @@ namespace PCCenter
             UpdList.Children.Clear();
             if (_updRes == null) { UpdStatus.Text = "עדיין לא בוצעה סריקה. לחץ 'סרוק עכשיו'."; return; }
             var r = _updRes;
+            var vis = Vis;
             string when = r.When.Date == DateTime.Today ? "היום " + r.When.ToString("HH:mm") : r.When.ToString("dd/MM HH:mm");
-            int imp = r.Items.Count(i => i.Importance == 0);
-            UpdStatus.Text = "סריקה אחרונה: " + LRM + when + " · " + (r.Items.Count == 0 ? "הכול מעודכן" : "נמצאו " + LRM + r.Items.Count + " עדכונים" + (imp > 0 ? " (" + LRM + imp + " חשובים)" : ""));
+            int imp = vis.Count(i => i.Importance == 0);
+            UpdStatus.Text = "סריקה אחרונה: " + LRM + when + " · " + (vis.Count == 0 ? "הכול מעודכן" : "נמצאו " + LRM + vis.Count + " עדכונים" + (imp > 0 ? " (" + LRM + imp + " חשובים)" : ""));
             foreach (var err in new[] { r.WinError, r.AppError }.Where(x => !string.IsNullOrEmpty(x)))
                 UpdList.Children.Add(new TextBlock { Text = "⚠ " + err, Foreground = new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C)), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
-            if (r.Items.Count == 0 && string.IsNullOrEmpty(r.WinError) && string.IsNullOrEmpty(r.AppError))
+            if (vis.Count == 0 && string.IsNullOrEmpty(r.WinError) && string.IsNullOrEmpty(r.AppError))
                 UpdList.Children.Add(new TextBlock { Text = "✓ אין עדכונים ממתינים.", Foreground = (Brush)FindResource("Accent"), Margin = new Thickness(0, 4, 0, 4) });
-            foreach (var it in r.Items) if (!_updSel.ContainsKey(UKey(it))) _updSel[UKey(it)] = it.Importance <= 1 && it.Kind != "driver";
-            foreach (var it in r.Items.Take(_updShowAll ? int.MaxValue : 8)) UpdList.Children.Add(UpdRow(it));
-            if (r.Items.Count > 8)
+            foreach (var it in vis) if (!_updSel.ContainsKey(UKey(it))) _updSel[UKey(it)] = it.Importance <= 1 && it.Kind != "driver";
+            foreach (var it in vis.Take(_updShowAll ? int.MaxValue : 8)) UpdList.Children.Add(UpdRow(it));
+            if (vis.Count > 8)
             {
-                var b = new Button { Content = _updShowAll ? "הצג פחות" : "הצג את כל " + LRM + r.Items.Count + " העדכונים", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                var b = new Button { Content = _updShowAll ? "הצג פחות" : "הצג את כל " + LRM + vis.Count + " העדכונים", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
                 b.Click += (s, e) => { _updShowAll = !_updShowAll; RenderUpdates(); };
                 UpdList.Children.Add(b);
+            }
+            int hid = r.Items.Count - vis.Count;
+            if (hid > 0)
+            {
+                var hb = new Button { Content = "החזר " + LRM + hid + " מוסתרים לרשימה", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                hb.Click += (s, e) => { foreach (var i in r.Items) _upd.Hidden.Remove(UKey(i)); UpdateStore.SaveSettings(_upd); RenderUpdates(); };
+                UpdList.Children.Add(hb);
             }
             UpdateSelUi();
         }
         bool _updShowAll;
+        List<UpdItem> Vis { get { return _updRes == null ? new List<UpdItem>() : _updRes.Items.Where(i => !_upd.Hidden.Contains(UKey(i))).ToList(); } }
 
         UIElement UpdRow(UpdItem it)
         {
@@ -144,13 +153,18 @@ namespace PCCenter
             sp.Children.Add(new TextBlock { Text = it.Title + (it.Kind == "app" ? "" : it.Kb != "" && !it.Title.Contains(it.Kb) ? "  (" + it.Kb + ")" : ""), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + LRM + it.Current + " ← " + LRM + it.Available : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
             sp.Children.Add(new TextBlock { Text = it.Explain, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            var acts = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             if (it.Kind == "app")
             {
                 string cmd = "winget upgrade --id " + it.Id;
-                var b = new Button { Content = "העתק פקודת עדכון", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                var b = new Button { Content = "העתק פקודת עדכון", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0) };
                 b.Click += (s, e) => { try { Clipboard.SetText(cmd); b.Content = "הועתק ✓"; } catch { } };
-                sp.Children.Add(b);
+                acts.Children.Add(b);
             }
+            var hide = new Button { Content = "הסתר מהרשימה", Padding = new Thickness(10, 3, 10, 3), ToolTip = "העדכון לא יוצג יותר ולא ייכלל בהתקנה. אפשר להחזיר אותו בכפתור שבתחתית הרשימה." };
+            hide.Click += (s, e) => { _upd.Hidden.Add(key); UpdateStore.SaveSettings(_upd); RenderUpdates(); };
+            acts.Children.Add(hide);
+            sp.Children.Add(acts);
             g.Children.Add(sp);
             return new Border { BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Child = g };
         }
@@ -158,7 +172,7 @@ namespace PCCenter
         void SetAllSel(bool on)
         {
             if (_updRes == null) return;
-            foreach (var i in _updRes.Items) _updSel[UKey(i)] = on;
+            foreach (var i in Vis) _updSel[UKey(i)] = on;
             RenderUpdates();
         }
         void OnUpdSelAll(object sender, RoutedEventArgs e) { SetAllSel(true); }

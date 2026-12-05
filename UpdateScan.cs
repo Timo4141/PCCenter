@@ -45,6 +45,7 @@ namespace PCCenter
         public bool OfferRollback { get; set; } = true;
         public DateTime SchedAt { get; set; } = DateTime.MinValue;
         public List<string> SchedKeys { get; set; } = new List<string>();
+        public HashSet<string> Hidden { get; set; } = new HashSet<string>();
     }
 
     public class InstItem { public string Key { get; set; } = ""; public string Title { get; set; } = ""; public string Kind { get; set; } = ""; public string Kb { get; set; } = ""; public int Code { get; set; } public bool Ok { get; set; } public string Note { get; set; } = ""; }

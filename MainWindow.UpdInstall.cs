@@ -51,7 +51,7 @@ namespace PCCenter
 
         void UpdateSelUi()
         {
-            int n = Selected().Count, all = _updRes?.Items.Count ?? 0;
+            int n = Selected().Count, all = Vis.Count;
             bool every = all > 0 && n == all;
             BtnInstallNow.Content = n == 0 ? "התקן עכשיו (לא נבחר כלום)" : every ? "התקן הכל עכשיו" : "התקן " + LRM + n + " נבחרים עכשיו";
             BtnInstallAt.Content = "קבע זמן להתקנה" + (n == 0 ? "..." : every ? " (הכל)..." : " (" + LRM + n + ")...");
@@ -69,7 +69,7 @@ namespace PCCenter
         List<UpdItem> Selected()
         {
             if (_updRes == null) return new List<UpdItem>();
-            return _updRes.Items.Where(i => _updSel.TryGetValue(UKey(i), out var b) && b).ToList();
+            return Vis.Where(i => _updSel.TryGetValue(UKey(i), out var b) && b).ToList();
         }
 
         /// <summary>Makes sure the helper is running with the update and restore-point capabilities for at least this long. Returns null or a Hebrew error.</summary>

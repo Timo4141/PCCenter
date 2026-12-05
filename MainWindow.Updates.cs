@@ -153,6 +153,15 @@ namespace PCCenter
             return new Border { BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Child = g };
         }
 
+        void SetAllSel(bool on)
+        {
+            if (_updRes == null) return;
+            foreach (var i in _updRes.Items) _updSel[UKey(i)] = on;
+            RenderUpdates();
+        }
+        void OnUpdSelAll(object sender, RoutedEventArgs e) { SetAllSel(true); }
+        void OnUpdSelNone(object sender, RoutedEventArgs e) { SetAllSel(false); }
+
         void OnOpenWinUpdate(object sender, RoutedEventArgs e)
         {
             try { Process.Start(new ProcessStartInfo("ms-settings:windowsupdate") { UseShellExecute = true }); } catch { }

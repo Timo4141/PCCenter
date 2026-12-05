@@ -143,7 +143,7 @@ namespace PCCenter
                 .Select(f => new RpItem { Seq = f[0], Date = "‎" + f[1], Desc = f[2] })
                 .OrderByDescending(i => i.Date).ToList();
             RpList.ItemsSource = items;
-            RpCount.Text = items.Count == 0 ? "אין נקודות שחזור." : "‎" + items.Count + " נקודות שחזור";
+            RpCount.Text = items.Count == 0 ? "אין נקודות שחזור." : items.Count == 1 ? "נקודת שחזור אחת" : "‎" + items.Count + " נקודות שחזור";
         }
 
         async void OnRpRestore(object sender, RoutedEventArgs e)

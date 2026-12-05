@@ -796,6 +796,31 @@
                 <TextBlock x:Name="ElevStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Text="לא פעיל."/>
             </StackPanel>
         </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="עדכונים ותחזוקה" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock x:Name="UpdateVersionText" Foreground="{StaticResource Dim}" FontSize="12"/>
+                <WrapPanel Margin="0,8,0,0">
+                    <Button Content="בדוק עדכון עכשיו" Padding="14,6" Margin="0,0,8,6" Click="OnCheckUpdate" BorderBrush="#4CC38A"/>
+                    <Button x:Name="BtnOpenRelease" Content="פתח את עמוד הגרסה החדשה" Padding="14,6" Margin="0,0,8,6" Click="OnOpenRelease" Visibility="Collapsed"/>
+                </WrapPanel>
+                <TextBlock x:Name="UpdateStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"
+                           Text="הבדיקה פונה ל-GitHub ומשווה לגרסה הנוכחית. אין התקנה אוטומטית: אתה מחליט מתי להתקין."/>
+                <CheckBox x:Name="WeeklyUpdate" Content="בדוק עדכונים אוטומטית פעם בשבוע" Foreground="{StaticResource Fg}" Margin="0,10,0,0" Checked="OnAdvChanged" Unchecked="OnAdvChanged"/>
+                <CheckBox x:Name="WeeklyReminder" Content="תזכורת תחזוקה שבועית (ניקיון, הפעלה, לוגים)" Foreground="{StaticResource Fg}" Margin="0,6,0,0" Checked="OnAdvChanged" Unchecked="OnAdvChanged"/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="גיבוי הגדרות" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <WrapPanel>
+                    <Button Content="ייצא הגדרות" Padding="14,6" Margin="0,0,8,6" Click="OnBackupExport"/>
+                    <Button Content="ייבא הגדרות" Padding="14,6" Margin="0,0,8,6" Click="OnBackupImport"/>
+                </WrapPanel>
+                <TextBlock x:Name="BackupStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"
+                           Text="נשמרים ניטור הרשת, החיבורים השמורים וההעדפות. טוקנים וסיסמאות אף פעם לא נשמרים בגיבוי."/>
+            </StackPanel>
+        </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
             <StackPanel>
                 <TextBlock Text="פעולות" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>

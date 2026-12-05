@@ -71,6 +71,7 @@ namespace PCCenter
             InitStartup();
             InitCleanup();
             InitAdvanced();
+            InitMaintenance();
             RenderBig();
             RefreshMode();
             _timer.Tick += async (s, e) => await Tick();

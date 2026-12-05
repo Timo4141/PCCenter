@@ -47,6 +47,6 @@ namespace PCCenter
             }
         }
 
-        public const string LockedText = "נעול על ידי מדיניות הארגון";
+        public const string LockedText = "Locked by organization policy";
     }
 }

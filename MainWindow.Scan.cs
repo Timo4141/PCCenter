@@ -56,7 +56,7 @@ namespace PCCenter
         async void OnScan(object sender, RoutedEventArgs e)
         {
             if (_scanBusy) return;
-            if (!LocalNet(out var myIp, out uint mask)) { ScanStatus.Text = "לא נמצא חיבור רשת פעיל."; return; }
+            if (!LocalNet(out var myIp, out uint mask)) { ScanStatus.Text = "No active network connection found."; return; }
 
             // Keep it to one subnet of at most 254 addresses (a /24 around this PC when the real one is larger).
             uint prefixMask = mask;
@@ -69,7 +69,7 @@ namespace PCCenter
             BtnScan.IsEnabled = false;
             ScanList.ItemsSource = null;
             ScanBar.Visibility = Visibility.Visible; ScanBar.Value = 0; ScanBar.Maximum = targets.Count;
-            ScanStatus.Text = "סורק " + FromUInt(net + 1) + " עד " + FromUInt(bcast - 1) + " ...";
+            ScanStatus.Text = "Scanning " + FromUInt(net + 1) + " to " + FromUInt(bcast - 1) + " ...";
 
             var found = new List<ScanRow>();
             int done = 0;
@@ -85,7 +85,7 @@ namespace PCCenter
                             var ip = FromUInt(t);
                             var mac = await Task.Run(() => Arp(ip));
                             if (mac != null)
-                                lock (found) found.Add(new ScanRow { Ip = ip.ToString(), Mac = mac, Name = t == my ? "(המחשב הזה)" : "" });
+                                lock (found) found.Add(new ScanRow { Ip = ip.ToString(), Mac = mac, Name = t == my ? "(this PC)" : "" });
                         }
                         finally
                         {
@@ -97,7 +97,7 @@ namespace PCCenter
                 }
 
                 // Names (best effort, short timeout each)
-                ScanStatus.Text = "נמצאו " + found.Count + " מכשירים. מזהה שמות...";
+                ScanStatus.Text = "Found " + found.Count + " devices. Resolving names...";
                 await Task.WhenAll(found.Where(r => r.Name == "").Select(async r =>
                 {
                     try
@@ -106,13 +106,13 @@ namespace PCCenter
                         if (await Task.WhenAny(t, Task.Delay(1500)) == t) r.Name = t.Result.HostName;
                     }
                     catch { }
-                    if (string.IsNullOrEmpty(r.Name)) r.Name = "(ללא שם)";
+                    if (string.IsNullOrEmpty(r.Name)) r.Name = "(no name)";
                 }));
 
                 ScanList.ItemsSource = found.OrderBy(r => ToUInt(IPAddress.Parse(r.Ip))).ToList();
-                ScanStatus.Text = "נמצאו " + found.Count + " מכשירים ברשת " + FromUInt(net) + ". כפתור 'הוסף לניטור' מוסיף מכשיר למעקב.";
+                ScanStatus.Text = "Found " + found.Count + " devices on network " + FromUInt(net) + ". The 'Add to monitor' button adds a device to monitoring.";
             }
-            catch (Exception ex) { ScanStatus.Text = "הסריקה נכשלה: " + ex.Message; }
+            catch (Exception ex) { ScanStatus.Text = "Scan failed: " + ex.Message; }
             finally
             {
                 ScanBar.Visibility = Visibility.Collapsed;
@@ -140,13 +140,13 @@ namespace PCCenter
         {
             if (((Button)sender).Tag is ScanRow r)
             {
-                if (_mon.Any(x => string.Equals(x.Host, r.Ip, StringComparison.OrdinalIgnoreCase))) { ScanStatus.Text = r.Ip + " כבר במעקב."; return; }
+                if (_mon.Any(x => string.Equals(x.Host, r.Ip, StringComparison.OrdinalIgnoreCase))) { ScanStatus.Text = r.Ip + " is already monitored."; return; }
                 string name = r.Name.StartsWith("(") ? r.Ip : r.Name;
                 var st = new MonState(new MonTarget { Name = name, Host = r.Ip, Alert = true });
                 _mon.Add(st);
                 UpdateMonCount(); SaveMon();
                 _ = PingOne(st);
-                ScanStatus.Text = "נוסף לניטור: " + name + " (ההתראה פעילה, אפשר לכבות בלשונית ניטור).";
+                ScanStatus.Text = "Added to monitor: " + name + " (alert is on, can be turned off in the Monitor tab).";
             }
         }
     }

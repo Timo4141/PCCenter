@@ -34,15 +34,15 @@ namespace PCCenter
         /// <summary>Returns a Hebrew error or null.</summary>
         public static string Validate(NetCfg c)
         {
-            if (string.IsNullOrEmpty(c.Name) || c.Name.Contains("\"")) return "שם כרטיס לא תקין";
+            if (string.IsNullOrEmpty(c.Name) || c.Name.Contains("\"")) return "Invalid adapter name";
             if (c.Dhcp) return null;
-            if (!V4(c.Ip)) return "כתובת IP לא תקינה (למשל 192.168.1.50)";
-            if (c.Ip.StartsWith("0.") || c.Ip.StartsWith("127.") || c.Ip.StartsWith("224.") || c.Ip.StartsWith("255.")) return "כתובת IP לא מתאימה לכרטיס";
-            if (!ValidMask(c.Mask)) return "מסכת רשת לא תקינה (למשל 255.255.255.0)";
-            if (c.Gateway != "" && !V4(c.Gateway)) return "כתובת השער לא תקינה";
-            if (c.Dns1 != "" && !V4(c.Dns1)) return "כתובת DNS לא תקינה";
-            if (c.Dns2 != "" && !V4(c.Dns2)) return "כתובת DNS משני לא תקינה";
-            if (c.Dns1 == "" && c.Dns2 != "") return "יש להזין DNS ראשי לפני משני";
+            if (!V4(c.Ip)) return "Invalid IP address (e.g. 192.168.1.50)";
+            if (c.Ip.StartsWith("0.") || c.Ip.StartsWith("127.") || c.Ip.StartsWith("224.") || c.Ip.StartsWith("255.")) return "IP address not suitable for an adapter";
+            if (!ValidMask(c.Mask)) return "Invalid subnet mask (e.g. 255.255.255.0)";
+            if (c.Gateway != "" && !V4(c.Gateway)) return "Invalid gateway address";
+            if (c.Dns1 != "" && !V4(c.Dns1)) return "Invalid DNS address";
+            if (c.Dns2 != "" && !V4(c.Dns2)) return "Invalid secondary DNS address";
+            if (c.Dns1 == "" && c.Dns2 != "") return "Enter a primary DNS before a secondary one";
             return null;
         }
 

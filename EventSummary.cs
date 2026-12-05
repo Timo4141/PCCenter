@@ -44,7 +44,7 @@ namespace PCCenter
                             if (ev.Id == 1001 && prov.Contains("WER-SystemErrorReporting"))
                             {
                                 var m = Regex.Match(ev.FormatDescription() ?? "", "0x[0-9a-fA-F]{8}");
-                                bsod.Add(when + "  קוד " + (m.Success ? m.Value : "לא ידוע"));
+                                bsod.Add(when + "  code " + (m.Success ? m.Value : "unknown"));
                             }
                             else if (prov.Contains("WHEA"))
                                 whea.Add(when + "  " + Short(ev.FormatDescription(), 140));
@@ -53,7 +53,7 @@ namespace PCCenter
                         }
                 }
             }
-            catch (Exception ex) { sb.AppendLine("קריאת יומן המערכת נכשלה: " + ex.Message); }
+            catch (Exception ex) { sb.AppendLine("Reading the System log failed: " + ex.Message); }
 
             var crashes = new Dictionary<string, int>();
             try
@@ -73,7 +73,7 @@ namespace PCCenter
                         }
                 }
             }
-            catch (Exception ex) { sb.AppendLine("קריאת יומן היישומים נכשלה: " + ex.Message); }
+            catch (Exception ex) { sb.AppendLine("Reading the Application log failed: " + ex.Message); }
 
             if (en)
             {
@@ -82,7 +82,7 @@ namespace PCCenter
                 sb.AppendLine("Application errors: " + appErr);
                 sb.AppendLine();
                 sb.AppendLine("Blue screens (BSOD): " + (bsod.Count == 0 ? "none" : bsod.Count.ToString()));
-                foreach (var b in bsod.Take(5)) sb.AppendLine("   " + b.Replace("קוד", "code"));
+                foreach (var b in bsod.Take(5)) sb.AppendLine("   " + b);
                 sb.AppendLine("Unexpected shutdowns (Kernel-Power 41): " + (kp41.Count == 0 ? "none" : kp41.Count.ToString()));
                 foreach (var k in kp41.Take(5)) sb.AppendLine("   " + k);
                 sb.AppendLine("Hardware errors (WHEA): " + (whea.Count == 0 ? "none" : whea.Count.ToString()));
@@ -102,27 +102,27 @@ namespace PCCenter
                 return sb.ToString().TrimEnd();
             }
 
-            sb.AppendLine("סיכום ‎" + days + " ימים אחרונים");
-            sb.AppendLine("יומן מערכת: ‎" + sysCrit + " קריטיות, ‎" + sysErr + " שגיאות, ‎" + sysWarn + " אזהרות");
-            sb.AppendLine("שגיאות יישומים: ‎" + appErr);
+            sb.AppendLine("Summary of the last " + days + " days");
+            sb.AppendLine("System log: " + sysCrit + " critical, " + sysErr + " errors, " + sysWarn + " warnings");
+            sb.AppendLine("Application errors: " + appErr);
             sb.AppendLine();
-            sb.AppendLine("מסכים כחולים (BSOD): " + (bsod.Count == 0 ? "אין" : "‎" + bsod.Count));
+            sb.AppendLine("Blue screens (BSOD): " + (bsod.Count == 0 ? "none" : "" + bsod.Count));
             foreach (var b in bsod.Take(5)) sb.AppendLine("   " + b);
-            sb.AppendLine("כיבויים לא צפויים (Kernel-Power 41): " + (kp41.Count == 0 ? "אין" : "‎" + kp41.Count));
+            sb.AppendLine("Unexpected shutdowns (Kernel-Power 41): " + (kp41.Count == 0 ? "none" : "" + kp41.Count));
             foreach (var k in kp41.Take(5)) sb.AppendLine("   " + k);
-            sb.AppendLine("שגיאות חומרה (WHEA): " + (whea.Count == 0 ? "אין" : "‎" + whea.Count));
+            sb.AppendLine("Hardware errors (WHEA): " + (whea.Count == 0 ? "none" : "" + whea.Count));
             foreach (var w in whea.Take(5)) sb.AppendLine("   " + w);
             if (crashes.Count > 0)
             {
                 sb.AppendLine();
-                sb.AppendLine("תוכנות שקרסו:");
-                foreach (var c in crashes.OrderByDescending(x => x.Value).Take(8)) sb.AppendLine("   " + c.Key + " ×‎" + c.Value);
+                sb.AppendLine("Crashed programs:");
+                foreach (var c in crashes.OrderByDescending(x => x.Value).Take(8)) sb.AppendLine("   " + c.Key + " x" + c.Value);
             }
             if (providers.Count > 0)
             {
                 sb.AppendLine();
-                sb.AppendLine("מקורות השגיאות הנפוצים ביומן המערכת:");
-                foreach (var p in providers.OrderByDescending(x => x.Value).Take(5)) sb.AppendLine("   " + p.Key + " ×‎" + p.Value);
+                sb.AppendLine("Most common error sources in the System log:");
+                foreach (var p in providers.OrderByDescending(x => x.Value).Take(5)) sb.AppendLine("   " + p.Key + " x" + p.Value);
             }
             return sb.ToString().TrimEnd();
         }

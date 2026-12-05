@@ -32,7 +32,7 @@ namespace PCCenter
             _connLoading = false;
             if (Policy.DisableOutbound)
             {
-                OutPolicyNote.Text = Policy.LockedText + ": החיבורים החוצה חסומים."; OutPolicyNote.Visibility = Visibility.Visible;
+                OutPolicyNote.Text = Policy.LockedText + ": outbound connections are blocked."; OutPolicyNote.Visibility = Visibility.Visible;
                 foreach (var c in new FrameworkElement[] { MqttOn, WebhookOn, SyslogOn, PromOn, MqttHost, MqttPort, MqttUser, MqttPass, MqttPrefix, MqttTls, WebhookUrl, WebhookSecret, WebhookMinutes, SyslogHost, SyslogPort, SyslogTcp, SyslogMinutes })
                     c.IsEnabled = false;
             }
@@ -55,9 +55,9 @@ namespace PCCenter
                 SyslogOn = SyslogOn.IsChecked == true, SyslogHost = SyslogHost.Text.Trim(), SyslogPort = Num(SyslogPort.Text, 514, 1, 65535),
                 SyslogTcp = SyslogTcp.IsChecked == true, SyslogMinutes = Num(SyslogMinutes.Text, 5, 1, 1440), PromOn = PromOn.IsChecked == true
             };
-            if (s.MqttOn && s.MqttHost.Length == 0) return "MQTT: חסרה כתובת ברוקר.";
+            if (s.MqttOn && s.MqttHost.Length == 0) return "MQTT: broker address is missing.";
             if (s.WebhookOn) { var e = Webhook.ValidateUrl(s.WebhookUrl); if (e != null) return "Webhook: " + e + "."; }
-            if (s.SyslogOn && s.SyslogHost.Length == 0) return "Syslog: חסרה כתובת שרת.";
+            if (s.SyslogOn && s.SyslogHost.Length == 0) return "Syslog: server address is missing.";
             _cs = s; _csec = new ConnSecrets { MqttPass = MqttPass.Password, WebhookSecret = WebhookSecret.Password };
             _discoverySent = false;
             return null;
@@ -69,8 +69,8 @@ namespace PCCenter
             var cb = sender as System.Windows.Controls.CheckBox;
             if (cb != null && cb.IsChecked == true && cb != PromOn)
             {
-                string what = cb == MqttOn ? "לברוקר MQTT שהגדרת" : cb == WebhookOn ? "לכתובת ה-Webhook שהגדרת" : "לשרת ה-Syslog שהגדרת";
-                if (MessageBox.Show(this, "המדדים (עומס, זיכרון, מקום פנוי, טמפרטורת GPU ואזהרות) יישלחו " + what + ". בלי סיסמאות או תוכן קבצים.\n\nלהפעיל?", "שליחה החוצה", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                string what = cb == MqttOn ? "to the MQTT broker you configured" : cb == WebhookOn ? "to the Webhook address you configured" : "to the Syslog server you configured";
+                if (MessageBox.Show(this, "The metrics (load, memory, free space, GPU temperature and warnings) will be sent " + what + ". No passwords or file contents.\n\nEnable?", "Send outbound", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                 { _connLoading = true; cb.IsChecked = false; _connLoading = false; }
             }
         }
@@ -80,19 +80,19 @@ namespace PCCenter
             if (Policy.DisableOutbound) return;
             string err = ReadConn(); if (err != null) { OutStatus.Text = err; return; }
             ConnectorStore.Save(_cs); ConnectorStore.SaveSecrets(_csec);
-            OutStatus.Text = "נשמר.";
+            OutStatus.Text = "Saved.";
         }
 
         async void OnOutTest(object sender, RoutedEventArgs e)
         {
             if (Policy.DisableOutbound) return;
             string err = ReadConn(); if (err != null) { OutStatus.Text = err; return; }
-            OutStatus.Text = "שולח...";
+            OutStatus.Text = "Sending...";
             var res = new List<string>();
-            if (_cs.MqttOn) res.Add("MQTT: " + (await SendMqtt() ?? "נשלח"));
-            if (_cs.WebhookOn) res.Add("Webhook: " + (await SendHook() ?? "נשלח"));
-            if (_cs.SyslogOn) res.Add("Syslog: " + (await SendSyslog(false) ?? (_cs.SyslogTcp ? "נשלח" : "נשלח (UDP לא מאשר קבלה)")));
-            OutStatus.Text = res.Count == 0 ? "לא סומן אף חיבור." : string.Join("  ·  ", res) + "  (לא נשמר. לחץ שמור כדי להפעיל.)";
+            if (_cs.MqttOn) res.Add("MQTT: " + (await SendMqtt() ?? "Sent"));
+            if (_cs.WebhookOn) res.Add("Webhook: " + (await SendHook() ?? "Sent"));
+            if (_cs.SyslogOn) res.Add("Syslog: " + (await SendSyslog(false) ?? (_cs.SyslogTcp ? "Sent" : "Sent (UDP does not confirm delivery)")));
+            OutStatus.Text = res.Count == 0 ? "No connection is selected." : string.Join("  ·  ", res) + "  (Not saved. Click Save to enable.)";
         }
 
         // ---- data ----
@@ -167,12 +167,12 @@ namespace PCCenter
             try
             {
                 var now = DateTime.Now; var st = new List<string>();
-                if (_cs.MqttOn && (now - _lastMqtt).TotalSeconds >= _cs.MqttSeconds) { _lastMqtt = now; var e = await SendMqtt(); st.Add("MQTT: " + (e ?? "תקין")); }
-                if (_cs.WebhookOn && (now - _lastHook).TotalMinutes >= _cs.WebhookMinutes) { _lastHook = now; var e = await SendHook(); st.Add("Webhook: " + (e ?? "תקין")); }
+                if (_cs.MqttOn && (now - _lastMqtt).TotalSeconds >= _cs.MqttSeconds) { _lastMqtt = now; var e = await SendMqtt(); st.Add("MQTT: " + (e ?? "OK")); }
+                if (_cs.WebhookOn && (now - _lastHook).TotalMinutes >= _cs.WebhookMinutes) { _lastHook = now; var e = await SendHook(); st.Add("Webhook: " + (e ?? "OK")); }
                 string warn = OvWarn.Text;
-                bool newWarn = warn != "אין" && warn != _lastWarn && warn != "--";
+                bool newWarn = warn != "None" && warn != _lastWarn && warn != "--";
                 _lastWarn = warn;
-                if (_cs.SyslogOn && ((now - _lastSyslog).TotalMinutes >= _cs.SyslogMinutes || newWarn)) { _lastSyslog = now; var e = await SendSyslog(warn != "אין"); st.Add("Syslog: " + (e ?? "תקין")); }
+                if (_cs.SyslogOn && ((now - _lastSyslog).TotalMinutes >= _cs.SyslogMinutes || newWarn)) { _lastSyslog = now; var e = await SendSyslog(warn != "None"); st.Add("Syslog: " + (e ?? "OK")); }
                 if (st.Count > 0) OutStatus.Text = now.ToString("HH:mm:ss") + "  " + string.Join("  ·  ", st);
             }
             finally { _connBusy = false; }

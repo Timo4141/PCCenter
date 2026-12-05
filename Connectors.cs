@@ -88,8 +88,8 @@ namespace PCCenter
                     await st.WriteAsync(pkt.ToArray(), 0, pkt.Count);
 
                     var ack = new byte[4]; int got = 0;
-                    while (got < 4) { int r = await st.ReadAsync(ack, got, 4 - got); if (r <= 0) return "החיבור נסגר"; got += r; }
-                    if (ack[0] != 0x20 || ack[3] != 0) return ack[3] == 4 || ack[3] == 5 ? "שם משתמש או סיסמה שגויים" : "הברוקר דחה את החיבור (קוד " + ack[3] + ")";
+                    while (got < 4) { int r = await st.ReadAsync(ack, got, 4 - got); if (r <= 0) return "Connection closed"; got += r; }
+                    if (ack[0] != 0x20 || ack[3] != 0) return ack[3] == 4 || ack[3] == 5 ? "Wrong user name or password" : "The broker rejected the connection (code " + ack[3] + ")";
 
                     foreach (var m in msgs)
                     {
@@ -114,13 +114,13 @@ namespace PCCenter
             {
                 if (e is SocketException se)
                 {
-                    if (se.SocketErrorCode == SocketError.ConnectionRefused) return "החיבור נדחה: אף שירות לא מאזין ב-" + where + ". בדוק כתובת, פורט ושהשרת פועל.";
-                    if (se.SocketErrorCode == SocketError.HostNotFound || se.SocketErrorCode == SocketError.NoData) return "הכתובת לא נמצאה (" + where + ").";
-                    if (se.SocketErrorCode == SocketError.TimedOut) return "אין תגובה מ-" + where + " (נגמר הזמן). ייתכן שחומת אש חוסמת.";
-                    if (se.SocketErrorCode == SocketError.NetworkUnreachable || se.SocketErrorCode == SocketError.HostUnreachable) return "אין דרך להגיע ל-" + where + " מהרשת הנוכחית.";
+                    if (se.SocketErrorCode == SocketError.ConnectionRefused) return "Connection refused: nothing is listening on " + where + ". Check the address, port and that the server is running.";
+                    if (se.SocketErrorCode == SocketError.HostNotFound || se.SocketErrorCode == SocketError.NoData) return "Address not found (" + where + ").";
+                    if (se.SocketErrorCode == SocketError.TimedOut) return "No response from " + where + " (timed out). A firewall may be blocking it.";
+                    if (se.SocketErrorCode == SocketError.NetworkUnreachable || se.SocketErrorCode == SocketError.HostUnreachable) return "Cannot reach " + where + " from the current network.";
                 }
-                if (e is System.Security.Authentication.AuthenticationException) return "אימות TLS נכשל: התעודה של השרת לא תקינה או לא מהימנה.";
-                if (e is TimeoutException || e is TaskCanceledException) return "אין תגובה מ-" + where + " (נגמר הזמן).";
+                if (e is System.Security.Authentication.AuthenticationException) return "TLS verification failed: the server certificate is invalid or untrusted.";
+                if (e is TimeoutException || e is TaskCanceledException) return "No response from " + where + " (timed out).";
             }
             return ex.Message;
         }
@@ -134,16 +134,16 @@ namespace PCCenter
         /// <summary>HTTPS only, except plain HTTP to this machine or a private network address.</summary>
         public static string ValidateUrl(string url)
         {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return "כתובת לא תקינה";
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return "Invalid address";
             if (u.Scheme == "https") return null;
-            if (u.Scheme != "http") return "רק http או https";
+            if (u.Scheme != "http") return "Only http or https";
             if (u.IsLoopback) return null;
             if (IPAddress.TryParse(u.Host, out var ip) && ip.AddressFamily == AddressFamily.InterNetwork)
             {
                 var b = ip.GetAddressBytes();
                 if (b[0] == 10 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)) return null;
             }
-            return "כתובת חיצונית חייבת להיות https";
+            return "An external address must use https";
         }
 
         public static async Task<string> Send(string url, string secret, string json)
@@ -157,7 +157,7 @@ namespace PCCenter
                     using (var h = new HMACSHA256(Encoding.UTF8.GetBytes(secret)))
                         req.Headers.Add("X-PCCenter-Signature", "sha256=" + BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(json))).Replace("-", "").ToLowerInvariant());
                 var r = await Http.SendAsync(req);
-                return r.IsSuccessStatusCode ? null : "השרת החזיר " + (int)r.StatusCode;
+                return r.IsSuccessStatusCode ? null : "The server returned " + (int)r.StatusCode;
             }
             catch (Exception ex) { return NetErr.Friendly(ex, new Uri(url).Authority); }
         }

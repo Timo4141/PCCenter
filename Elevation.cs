@@ -47,9 +47,9 @@ namespace PCCenter
         /// <summary>Returns null on success, otherwise a Hebrew error text.</summary>
         public static async Task<string> Start(IEnumerable<string> caps, int minutes, bool super)
         {
-            if (Active) return "הרשאות מורחבות כבר פעילות.";
+            if (Active) return "Elevated permissions are already active.";
             var list = caps.Where(c => AllCaps.Contains(c)).Distinct().ToList();
-            if (list.Count == 0) return "לא נבחרה אף יכולת.";
+            if (list.Count == 0) return "No capability was selected.";
             string pipe = "PCCenter.h." + Guid.NewGuid().ToString("N");
             var exp = DateTime.UtcNow.AddMinutes(minutes);
             string sid = WindowsIdentity.GetCurrent().User.Value;
@@ -62,8 +62,8 @@ namespace PCCenter
                 Arguments = "--helper " + pipe + " " + Process.GetCurrentProcess().Id + " " + sid + " " + exp.Ticks + " " + string.Join(",", list)
             };
             try { _proc = Process.Start(psi); }
-            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { return "בוטל: לא אושר בחלון ההרשאות (UAC)."; }
-            catch (Exception ex) { return "לא הצלחתי להפעיל: " + ex.Message; }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { return "Cancelled: not approved in the UAC prompt."; }
+            catch (Exception ex) { return "Could not start: " + ex.Message; }
 
             try
             {
@@ -72,9 +72,9 @@ namespace PCCenter
                 _r = new StreamReader(_pipe, Encoding.UTF8);
                 _w = new StreamWriter(_pipe, new UTF8Encoding(false)) { AutoFlush = true };
                 string resp = await Task.Run(() => { _w.WriteLine("PING"); return _r.ReadLine(); });
-                if (resp != "OK") throw new Exception("תשובה לא צפויה");
+                if (resp != "OK") throw new Exception("Unexpected response");
             }
-            catch (Exception ex) { Cleanup(); return "החיבור לתהליך ההרשאות נכשל: " + ex.Message; }
+            catch (Exception ex) { Cleanup(); return "Connection to the elevated process failed: " + ex.Message; }
 
             Active = true; Super = super; Expires = exp.ToLocalTime(); Caps = new HashSet<string>(list);
             return null;
@@ -82,13 +82,13 @@ namespace PCCenter
 
         public static async Task<string> Send(string cmd)
         {
-            if (!Active) return "ERR|ההרשאות לא פעילות.";
+            if (!Active) return "ERR|Elevated permissions are not active.";
             await Gate.WaitAsync();
             try
             {
                 return await Task.Run(() =>
                 {
-                    try { _w.WriteLine(cmd); return _r.ReadLine() ?? "ERR|תהליך ההרשאות נסגר."; }
+                    try { _w.WriteLine(cmd); return _r.ReadLine() ?? "ERR|The elevated process closed."; }
                     catch (Exception ex) { return "ERR|" + ex.Message; }
                 });
             }
@@ -168,22 +168,22 @@ namespace PCCenter
             switch (p[0])
             {
                 case "PING": return "OK";
-                case "RESTORE": return caps.Contains(CapRestore) ? Restore() : "ERR|היכולת לא אושרה";
-                case "SENSORS": return caps.Contains(CapSensors) ? Sensors() : "ERR|היכולת לא אושרה";
-                case "RPLIST": return caps.Contains(CapRestore) ? RpList() : "ERR|היכולת לא אושרה";
-                case "RPDELETE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpDelete(p[1]) : "ERR|היכולת לא אושרה";
-                case "RPRESTORE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpRestore(p[1]) : "ERR|היכולת לא אושרה";
-                case "WINTEMP": return caps.Contains(CapWinTemp) ? WinTemp() : "ERR|היכולת לא אושרה";
-                case "STARTUP": return caps.Contains(CapStartup) && p.Length == 6 ? StartupOp(p) : "ERR|היכולת לא אושרה";
-                case "NETSET": return caps.Contains(CapNetwork) && p.Length == 4 ? NetSet(p[1], p[2], p[3]) : "ERR|היכולת לא אושרה";
-                case "NETREVERT": return caps.Contains(CapNetwork) ? NetRevert() : "ERR|היכולת לא אושרה";
-                case "NETCONFIRM": return caps.Contains(CapNetwork) ? NetConfirm() : "ERR|היכולת לא אושרה";
-                case "REGDEL": return caps.Contains(CapRegistry) && p.Length == 2 ? RegDel(p[1]) : "ERR|היכולת לא אושרה";
-                case "WUINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuInstall(p[1]) : "ERR|היכולת לא אושרה";
-                case "WUUNINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuUninstall(p[1]) : "ERR|היכולת לא אושרה";
-                case "APPUPGRADE": return caps.Contains(CapUpdates) && p.Length == 2 ? AppUpgrade(p[1]) : "ERR|היכולת לא אושרה";
+                case "RESTORE": return caps.Contains(CapRestore) ? Restore() : "ERR|Capability not approved";
+                case "SENSORS": return caps.Contains(CapSensors) ? Sensors() : "ERR|Capability not approved";
+                case "RPLIST": return caps.Contains(CapRestore) ? RpList() : "ERR|Capability not approved";
+                case "RPDELETE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpDelete(p[1]) : "ERR|Capability not approved";
+                case "RPRESTORE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpRestore(p[1]) : "ERR|Capability not approved";
+                case "WINTEMP": return caps.Contains(CapWinTemp) ? WinTemp() : "ERR|Capability not approved";
+                case "STARTUP": return caps.Contains(CapStartup) && p.Length == 6 ? StartupOp(p) : "ERR|Capability not approved";
+                case "NETSET": return caps.Contains(CapNetwork) && p.Length == 4 ? NetSet(p[1], p[2], p[3]) : "ERR|Capability not approved";
+                case "NETREVERT": return caps.Contains(CapNetwork) ? NetRevert() : "ERR|Capability not approved";
+                case "NETCONFIRM": return caps.Contains(CapNetwork) ? NetConfirm() : "ERR|Capability not approved";
+                case "REGDEL": return caps.Contains(CapRegistry) && p.Length == 2 ? RegDel(p[1]) : "ERR|Capability not approved";
+                case "WUINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuInstall(p[1]) : "ERR|Capability not approved";
+                case "WUUNINSTALL": return caps.Contains(CapUpdates) && p.Length == 2 ? WuUninstall(p[1]) : "ERR|Capability not approved";
+                case "APPUPGRADE": return caps.Contains(CapUpdates) && p.Length == 2 ? AppUpgrade(p[1]) : "ERR|Capability not approved";
             }
-            return "ERR|פקודה לא מוכרת";
+            return "ERR|Unknown command";
         }
 
         static LibreHardwareMonitor.Hardware.Computer _hw;
@@ -249,18 +249,18 @@ namespace PCCenter
         static string RpDelete(string seq)
         {
             string list = RpList();
-            if (!list.StartsWith("OK|") || !list.Split('|')[1].Split('~').Any(r => r.StartsWith(seq + "^"))) return "ERR|נקודת השחזור לא נמצאה";
+            if (!list.StartsWith("OK|") || !list.Split('|')[1].Split('~').Any(r => r.StartsWith(seq + "^"))) return "ERR|Restore point not found";
             uint rc = SRRemoveRestorePoint(uint.Parse(seq));
-            return rc == 0 ? "OK|נקודת השחזור נמחקה." : "ERR|קוד " + rc;
+            return rc == 0 ? "OK|Restore point deleted." : "ERR|Code " + rc;
         }
 
         static string RpRestore(string seq)
         {
             string err;
             string list = RpList();
-            if (!list.Split('|')[1].Split('~').Any(r => r.StartsWith(seq + "^"))) return "ERR|נקודת השחזור לא נמצאה";
+            if (!list.Split('|')[1].Split('~').Any(r => r.StartsWith(seq + "^"))) return "ERR|Restore point not found";
             RunPs("Restore-Computer -RestorePoint " + seq + " -Confirm:$false", out err);
-            return string.IsNullOrWhiteSpace(err) ? "OK|השחזור התחיל, המחשב יופעל מחדש." : "ERR|" + err.Trim().Split('\n')[0];
+            return string.IsNullOrWhiteSpace(err) ? "OK|Restore started, the computer will restart." : "ERR|" + err.Trim().Split('\n')[0];
         }
 
         static string Restore()
@@ -275,11 +275,11 @@ namespace PCCenter
             {
                 string err = pr.StandardError.ReadToEnd();
                 pr.WaitForExit(180000);
-                if (pr.ExitCode == 0 && string.IsNullOrWhiteSpace(err)) return "OK|נקודת שחזור נוצרה.";
+                if (pr.ExitCode == 0 && string.IsNullOrWhiteSpace(err)) return "OK|Restore point created.";
                 string first = (err ?? "").Trim().Split('\n')[0];
                 if (first.Contains("WarningPreference") || first.Contains("1440")) return "ERR|THROTTLE";
                 if (first.IndexOf("disabled", StringComparison.OrdinalIgnoreCase) >= 0 || first.Contains("הושבת")) return "ERR|DISABLED";
-                return "ERR|" + (string.IsNullOrWhiteSpace(first) ? "נכשל" : first);
+                return "ERR|" + (string.IsNullOrWhiteSpace(first) ? "Failed" : first);
             }
         }
 
@@ -302,10 +302,10 @@ namespace PCCenter
             string name = Encoding.UTF8.GetString(Convert.FromBase64String(p[4]));
             bool folder = p[5] == "1";
             var it = StartupManager.List().FirstOrDefault(i => i.Hive == Microsoft.Win32.RegistryHive.LocalMachine && i.IsFolder == folder && i.Name == name && (folder || i.RunSubKey == p[3]));
-            if (it == null) return "ERR|הפריט לא נמצא";
+            if (it == null) return "ERR|Item not found";
             if (p[1] == "toggle") { StartupManager.SetEnabled(it, p[2] == "1"); return "OK"; }
             if (p[1] == "delete") return "OK|" + StartupManager.Delete(it);
-            return "ERR|פקודה לא מוכרת";
+            return "ERR|Unknown command";
         }
     }
 }

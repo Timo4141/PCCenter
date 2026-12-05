@@ -43,8 +43,8 @@ namespace PCCenter
             if (Policy.DisableUpdateCheck) return;
             if (_selfZipUrl == null || _selfShaUrl == null) return;
             string target = AppContext.BaseDirectory.TrimEnd('\\');
-            if (MessageBox.Show(this, "להוריד ולהתקין את גרסה " + LRM + _selfVersion + "?\n\nההורדה מ-GitHub בלבד (המאגר " + UpdateRepo + "), עם בדיקת חתימת SHA-256 מול הקובץ שפורסם עם הגרסה.\nהתוכנה תיסגר ותיפתח מחדש לבד. ההגדרות לא נמחקות.",
-                    "עדכון PC Center", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "Download and install version " + _selfVersion + "?\n\nDownloaded from GitHub only (repository " + UpdateRepo + "), with a SHA-256 check against the file published with the release.\nThe app will close and reopen by itself. Your settings are kept.",
+                    "PC Center update", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
             BtnSelfUpdate.IsEnabled = false;
             string work = Path.Combine(Path.GetTempPath(), "PCCenter-update-" + Guid.NewGuid().ToString("N"));
@@ -52,7 +52,7 @@ namespace PCCenter
             {
                 Directory.CreateDirectory(work);
                 string zip = Path.Combine(work, "update.zip");
-                UpdateStatus.Text = "מוריד...";
+                UpdateStatus.Text = "Downloading...";
                 using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
                 {
                     http.DefaultRequestHeaders.UserAgent.ParseAdd("PCCenter-Update");
@@ -61,25 +61,25 @@ namespace PCCenter
                     string want = sums.Replace("\r", "").Split('\n')
                         .Select(l => l.Trim().Split(new[] { ' ', '*', '\t' }, StringSplitOptions.RemoveEmptyEntries))
                         .Where(p => p.Length >= 2 && p[1].Equals(zipName, StringComparison.OrdinalIgnoreCase)).Select(p => p[0].ToLowerInvariant()).FirstOrDefault();
-                    if (want == null || want.Length != 64) { UpdateStatus.Text = "אין חתימת SHA-256 תקינה לקובץ הזה, ולכן לא מתקין."; return; }
+                    if (want == null || want.Length != 64) { UpdateStatus.Text = "No valid SHA-256 checksum for this file, so it will not be installed."; return; }
 
                     using (var resp = await http.GetAsync(_selfZipUrl, HttpCompletionOption.ResponseHeadersRead))
                     {
                         resp.EnsureSuccessStatusCode();
                         using (var fs = File.Create(zip)) await resp.Content.CopyToAsync(fs);
                     }
-                    UpdateStatus.Text = "בודק חתימה...";
+                    UpdateStatus.Text = "Verifying checksum...";
                     string got;
                     using (var sha = SHA256.Create()) using (var fs = File.OpenRead(zip)) got = BitConverter.ToString(sha.ComputeHash(fs)).Replace("-", "").ToLowerInvariant();
-                    if (got != want) { UpdateStatus.Text = "בדיקת SHA-256 נכשלה: הקובץ שהורד לא תואם לחתימה שפורסמה. לא מתקין."; return; }
+                    if (got != want) { UpdateStatus.Text = "SHA-256 check failed: the downloaded file does not match the published checksum. Not installing."; return; }
                 }
 
                 string stage = Path.Combine(work, "stage");
                 ZipFile.ExtractToDirectory(zip, stage);
                 string exe = Directory.GetFiles(stage, "PCCenter.exe", SearchOption.AllDirectories).FirstOrDefault();
-                if (exe == null) { UpdateStatus.Text = "בקובץ שהורד אין PCCenter.exe, לא מתקין."; return; }
+                if (exe == null) { UpdateStatus.Text = "The downloaded file has no PCCenter.exe, not installing."; return; }
                 var fv = FileVersionInfo.GetVersionInfo(exe);
-                if (!Version.TryParse(fv.FileVersion, out var nv) || nv.ToString(3) != _selfVersion) { UpdateStatus.Text = "גרסת הקובץ שהורד לא תואמת לגרסה שפורסמה, לא מתקין."; return; }
+                if (!Version.TryParse(fv.FileVersion, out var nv) || nv.ToString(3) != _selfVersion) { UpdateStatus.Text = "The downloaded file version does not match the published version, not installing."; return; }
 
                 string src = Path.GetDirectoryName(exe);
                 string script = Path.Combine(work, "apply.ps1");
@@ -102,11 +102,11 @@ namespace PCCenter
                 psi.ArgumentList.Add(Process.GetCurrentProcess().Id.ToString()); psi.ArgumentList.Add(src); psi.ArgumentList.Add(target);
                 psi.ArgumentList.Add(Path.Combine(target, "PCCenter.exe")); psi.ArgumentList.Add(work);
                 Process.Start(psi);
-                UpdateStatus.Text = "מתקין ופותח מחדש...";
+                UpdateStatus.Text = "Installing and restarting...";
                 App.Quitting = true;
                 Application.Current.Shutdown();
             }
-            catch (Exception ex) { UpdateStatus.Text = "העדכון נכשל: " + ex.Message; try { Directory.Delete(work, true); } catch { } }
+            catch (Exception ex) { UpdateStatus.Text = "Update failed: " + ex.Message; try { Directory.Delete(work, true); } catch { } }
             finally { BtnSelfUpdate.IsEnabled = true; }
         }
     }

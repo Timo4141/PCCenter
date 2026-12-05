@@ -17,7 +17,7 @@ namespace PCCenter
         async void OnEventSummary(object sender, RoutedEventArgs e)
         {
             BtnEvents.IsEnabled = false;
-            EventText.Text = "קורא יומנים... (עד חצי דקה)";
+            EventText.Text = "Reading logs... (up to 30 seconds)";
             string t = await System.Threading.Tasks.Task.Run(() => EventSummary.Build(14));
             EventText.Text = t;
             BtnEvents.IsEnabled = true;
@@ -28,7 +28,7 @@ namespace PCCenter
 
         async void OnSensorsRefresh(object sender, RoutedEventArgs e)
         {
-            if (!Elevation.Has(Elevation.CapSensors)) { SensorStatus.Text = "צריך להרחיב הרשאות עם 'חיישני חומרה' מסומן (או SUPER POWER)."; return; }
+            if (!Elevation.Has(Elevation.CapSensors)) { SensorStatus.Text = "Elevate permissions with 'Hardware sensors' checked (or SUPER POWER)."; return; }
             await RefreshSensors();
         }
 
@@ -46,7 +46,7 @@ namespace PCCenter
             try
             {
                 var r = (await Elevation.Send("SENSORS")).Split('|');
-                if (r[0] != "OK") { SensorStatus.Text = "קריאת החיישנים נכשלה. ייתכן שהחומרה לא נתמכת או שהדרייבר נחסם."; return; }
+                if (r[0] != "OK") { SensorStatus.Text = "Reading the sensors failed. The hardware may be unsupported or the driver was blocked."; return; }
                 var rows = (r.Length > 1 ? r[1] : "").Split(new[] { '~' }, StringSplitOptions.RemoveEmptyEntries)
                     .Select(x => x.Split('^')).Where(f => f.Length == 4)
                     .Where(f => !f[2].Contains("Warning Temperature") && !f[2].Contains("Critical Temperature"))   // static thresholds, not live readings
@@ -54,9 +54,9 @@ namespace PCCenter
                     .Where(f => !(f[1] == "Power" && f[3] == "0"))                                             // 0 W = driver not reading
                     .Select(f => new SensorRow
                     {
-                        Group = f[0] + " · " + (f[1] == "Temperature" ? "טמפרטורה" : f[1] == "Fan" ? "מאוורר" : "הספק"),
+                        Group = f[0] + " · " + (f[1] == "Temperature" ? "Temperature" : f[1] == "Fan" ? "Fan" : "Power"),
                         Name = f[2],
-                        Value = "‎" + f[3] + (f[1] == "Temperature" ? " °C" : f[1] == "Fan" ? " RPM" : " W")
+                        Value = "" + f[3] + (f[1] == "Temperature" ? " °C" : f[1] == "Fan" ? " RPM" : " W")
                     }).ToList();
                 var view = new System.Windows.Data.ListCollectionView(rows);
                 view.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription("Group"));
@@ -66,9 +66,9 @@ namespace PCCenter
                 try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO")) pawn = k != null; } catch { }
                 if (!hasCpuTemp && !pawn)
                 {
-                    SensorStatus.Text = "דיסקים נקראים, אבל טמפרטורת מעבד, מאווררים ולוח אם דורשים את הדרייבר PawnIO (קריאה בלבד, חתום), והוא לא מותקן במחשב. בלעדיו ווינדוס לא נותנת לתוכנה לקרוא אותם.";
+                    SensorStatus.Text = "Disks are read, but CPU temperature, fans and the motherboard require the PawnIO driver (read-only, signed), which is not installed on this PC. Without it Windows does not let the app read them.";
                 }
-                else SensorStatus.Text = rows.Count == 0 ? "לא נמצאו חיישנים נתמכים." : "‎" + rows.Count + " חיישנים, מתרענן כל 3 שניות. מופעל רק בזמן שההרשאות המורחבות פעילות.";
+                else SensorStatus.Text = rows.Count == 0 ? "No supported sensors found." : "" + rows.Count + " sensors, refreshing every 3 seconds. Runs only while elevated permissions are active.";
             }
             finally { _sensorBusy = false; }
         }

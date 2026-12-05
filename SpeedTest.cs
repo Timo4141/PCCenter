@@ -68,7 +68,7 @@ namespace PCCenter
             }
             sw.Stop();
             if (Interlocked.Read(ref total) < 100000)
-                throw new InvalidOperationException("ההורדה לא התחילה" + (_err != null ? " (" + _err + ")" : "") + ". ייתכן שהשרת מגביל בדיקות חוזרות, נסה שוב בעוד דקה.");
+                throw new InvalidOperationException("The download did not start" + (_err != null ? " (" + _err + ")" : "") + ". The server may be rate-limiting repeated tests, try again in a minute.");
             return Interlocked.Read(ref total) * 8 / 1e6 / sw.Elapsed.TotalSeconds;
         }
 

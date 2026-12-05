@@ -86,13 +86,13 @@ namespace PCCenter
         {
             if (c.Type == "serial")
             {
-                if (!Regex.IsMatch(c.Host ?? "", @"^COM\d{1,3}$", RegexOptions.IgnoreCase)) return "הכנס שם פורט תקין, למשל COM3";
-                if (c.Baud < 300 || c.Baud > 4000000) return "מהירות (baud) לא תקינה";
+                if (!Regex.IsMatch(c.Host ?? "", @"^COM\d{1,3}$", RegexOptions.IgnoreCase)) return "Enter a valid port name, for example COM3";
+                if (c.Baud < 300 || c.Baud > 4000000) return "Invalid baud rate";
                 return null;
             }
-            if (!Safe.IsMatch(c.Host ?? "")) return "הכתובת לא תקינה (אותיות, ספרות, נקודה ומקף בלבד)";
-            if (!string.IsNullOrEmpty(c.User) && !Safe.IsMatch(c.User)) return "שם המשתמש לא תקין (אותיות, ספרות, נקודה ומקף בלבד)";
-            if (c.Port < 1 || c.Port > 65535) return "פורט לא תקין";
+            if (!Safe.IsMatch(c.Host ?? "")) return "Invalid address (letters, digits, dot and hyphen only)";
+            if (!string.IsNullOrEmpty(c.User) && !Safe.IsMatch(c.User)) return "Invalid user name (letters, digits, dot and hyphen only)";
+            if (c.Port < 1 || c.Port > 65535) return "Invalid port";
             return null;
         }
 
@@ -119,7 +119,7 @@ namespace PCCenter
             {
                 if (c.Type == "serial")
                 {
-                    if (putty == null) return "Serial דורש PuTTY. לחץ 'התקן PuTTY'.";
+                    if (putty == null) return "Serial requires PuTTY. Click 'Install PuTTY'.";
                     Process.Start(new ProcessStartInfo(putty, "-serial " + c.Host.ToUpperInvariant() + " -sercfg " + c.Baud + ",8,n,1,N") { UseShellExecute = false });
                 }
                 else if (c.Type == "ssh")
@@ -129,7 +129,7 @@ namespace PCCenter
                         Process.Start(new ProcessStartInfo(putty, "-ssh " + target + " -P " + c.Port) { UseShellExecute = false });
                     else if (Ssh() != null)
                         Process.Start(new ProcessStartInfo("cmd.exe", "/k ssh " + target + " -p " + c.Port) { UseShellExecute = true });
-                    else return "לא נמצא כלי SSH.";
+                    else return "SSH tool not found.";
                 }
                 else
                 {
@@ -137,11 +137,11 @@ namespace PCCenter
                         Process.Start(new ProcessStartInfo(putty, "-telnet " + c.Host + " -P " + c.Port) { UseShellExecute = false });
                     else if (Telnet() != null)
                         Process.Start(new ProcessStartInfo("cmd.exe", "/k telnet " + c.Host + " " + c.Port) { UseShellExecute = true });
-                    else return "Telnet לא מותקן.";
+                    else return "Telnet is not installed.";
                 }
                 return null;
             }
-            catch (Exception ex) { return "לא הצלחתי לפתוח את החיבור: " + ex.Message; }
+            catch (Exception ex) { return "Could not open the connection: " + ex.Message; }
         }
     }
 

@@ -53,7 +53,7 @@ namespace PCCenter
             while (Samples.Count > MaxSamples) Samples.Dequeue();
             Fails = ms < 0 ? Fails + 1 : 0;
 
-            Lat = ms >= 0 ? ms.ToString("0") + " ms" : "אין מענה";
+            Lat = ms >= 0 ? ms.ToString("0") + " ms" : "No reply";
             double ok = Samples.Count(x => x >= 0);
             Up = (100 * ok / Samples.Count).ToString("0") + "%";
 
@@ -113,7 +113,7 @@ namespace PCCenter
         {
             var list = new List<MonTarget>();
             string gw = Gateway();
-            if (gw != null) list.Add(new MonTarget { Name = "הנתב", Host = gw });
+            if (gw != null) list.Add(new MonTarget { Name = "Router", Host = gw });
             list.Add(new MonTarget { Name = "Cloudflare DNS", Host = "1.1.1.1" });
             list.Add(new MonTarget { Name = "Google DNS", Host = "8.8.8.8" });
             return list;

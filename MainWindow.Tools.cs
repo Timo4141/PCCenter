@@ -33,18 +33,18 @@ namespace PCCenter
         {
             string putty = ConnTools.Putty();
             SetBadge(SshDot, BtnTypeSsh, ConnTools.SshOk,
-                "SSH זמין (" + (putty != null ? "PuTTY" : "ssh של ווינדוס") + ")",
-                "SSH לא זמין. התקן PuTTY.");
+                "SSH available (" + (putty != null ? "PuTTY" : "Windows ssh") + ")",
+                "SSH not available. Install PuTTY.");
             SetBadge(TelnetDot, BtnTypeTelnet, ConnTools.TelnetOk,
-                "Telnet זמין (" + (putty != null ? "PuTTY" : "telnet של ווינדוס") + ")",
-                "Telnet לא מותקן. אפשר להפעיל את תכונת Telnet של ווינדוס או להתקין PuTTY.");
+                "Telnet available (" + (putty != null ? "PuTTY" : "Windows telnet") + ")",
+                "Telnet is not installed. You can enable the Windows Telnet feature or install PuTTY.");
             SetBadge(SerialDot, BtnTypeSerial, ConnTools.SerialOk,
-                "Serial זמין (PuTTY)",
-                "Serial דורש PuTTY. לחץ 'התקן PuTTY'.");
+                "Serial available (PuTTY)",
+                "Serial requires PuTTY. Click 'Install PuTTY'.");
             BtnInstallPutty.Visibility = putty == null ? Visibility.Visible : Visibility.Collapsed;
             BtnEnableTelnet.Visibility = (ConnTools.Telnet() == null && putty == null) ? Visibility.Visible : Visibility.Collapsed;
             var ports = ConnTools.SerialPorts();
-            ComHint.Text = ports.Length > 0 ? "פורטים שזוהו: " + string.Join(", ", ports) : "לא זוהו פורטי COM";
+            ComHint.Text = ports.Length > 0 ? "Detected ports: " + string.Join(", ", ports) : "No COM ports detected";
             if (string.IsNullOrWhiteSpace(ConnCom.Text) && ports.Length > 0) ConnCom.Text = ports[0];
         }
 
@@ -105,7 +105,7 @@ namespace PCCenter
         {
             var c = CurrentConn();
             string err = ConnTools.Launch(c);
-            ConnStatus.Text = err ?? "נפתח חלון חיבור: " + ConnTools.Preview(c);
+            ConnStatus.Text = err ?? "Connection window opened: " + ConnTools.Preview(c);
         }
 
         void OnConnSave(object sender, RoutedEventArgs e)
@@ -118,20 +118,20 @@ namespace PCCenter
             c.Name = name.Trim();
             _conns.Add(new ConnRow { Conn = c });
             ConnStore.Save(_conns.Select(x => x.Conn));
-            ConnStatus.Text = "נשמר: " + c.Name;
+            ConnStatus.Text = "Saved: " + c.Name;
         }
 
         string AskConnName(SavedConn c)
         {
             var w = new Window
             {
-                Title = "שמירת חיבור", Width = 400, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
-                Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, FlowDirection = FlowDirection.RightToLeft,
+                Title = "Save connection", Width = 400, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+                Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, FlowDirection = FlowDirection.LeftToRight,
                 Background = (Brush)FindResource("Bg"), ShowInTaskbar = false
             };
             WindowTheme.Apply(w);
             var sp = new StackPanel { Margin = new Thickness(18) };
-            sp.Children.Add(new TextBlock { Text = "שמירת חיבור", FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
+            sp.Children.Add(new TextBlock { Text = "Save connection", FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 10) });
 
             var box = new Border { Background = (Brush)FindResource("Card"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 12) };
             var grid = new StackPanel();
@@ -142,26 +142,26 @@ namespace PCCenter
                 d.Children.Add(new TextBlock { Text = v, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left });
                 grid.Children.Add(d);
             }
-            Row("סוג", c.Type == "ssh" ? "SSH" : c.Type == "telnet" ? "Telnet" : "Serial");
-            if (c.Type == "serial") { Row("פורט", c.Host.ToUpperInvariant()); Row("מהירות", c.Baud.ToString()); }
+            Row("Type", c.Type == "ssh" ? "SSH" : c.Type == "telnet" ? "Telnet" : "Serial");
+            if (c.Type == "serial") { Row("Port", c.Host.ToUpperInvariant()); Row("Speed", c.Baud.ToString()); }
             else
             {
-                Row("כתובת", c.Host);
-                if (c.Type == "ssh") Row("משתמש", string.IsNullOrEmpty(c.User) ? "(לא הוגדר)" : c.User);
-                Row("פורט", c.Port.ToString());
+                Row("Address", c.Host);
+                if (c.Type == "ssh") Row("User", string.IsNullOrEmpty(c.User) ? "(not set)" : c.User);
+                Row("Port", c.Port.ToString());
             }
-            Row("פקודה", ConnTools.Preview(c));
+            Row("Command", ConnTools.Preview(c));
             box.Child = grid;
             sp.Children.Add(box);
 
-            sp.Children.Add(new TextBlock { Text = "שם לחיבור", Foreground = (Brush)FindResource("Dim"), Margin = new Thickness(0, 0, 0, 4) });
+            sp.Children.Add(new TextBlock { Text = "Connection name", Foreground = (Brush)FindResource("Dim"), Margin = new Thickness(0, 0, 0, 4) });
             var name = new TextBox { Height = 30, FontSize = 14, VerticalContentAlignment = VerticalAlignment.Center, Text = c.Type == "serial" ? c.Host.ToUpperInvariant() : c.Host };
             sp.Children.Add(name);
-            sp.Children.Add(new TextBlock { Text = "הסיסמה לא נשמרת.", Foreground = (Brush)FindResource("Dim"), FontSize = 12, Margin = new Thickness(0, 6, 0, 0) });
+            sp.Children.Add(new TextBlock { Text = "The password is not saved.", Foreground = (Brush)FindResource("Dim"), FontSize = 12, Margin = new Thickness(0, 6, 0, 0) });
 
             var btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
-            var ok = new Button { Content = "שמור", Padding = new Thickness(18, 5, 18, 5), BorderBrush = OkBrush, IsDefault = true };
-            var cancel = new Button { Content = "בטל", Padding = new Thickness(18, 5, 18, 5), Margin = new Thickness(8, 0, 0, 0), IsCancel = true };
+            var ok = new Button { Content = "Save", Padding = new Thickness(18, 5, 18, 5), BorderBrush = OkBrush, IsDefault = true };
+            var cancel = new Button { Content = "Cancel", Padding = new Thickness(18, 5, 18, 5), Margin = new Thickness(8, 0, 0, 0), IsCancel = true };
             ok.Click += (s, e) => { w.DialogResult = true; };
             btns.Children.Add(ok); btns.Children.Add(cancel);
             sp.Children.Add(btns);
@@ -175,7 +175,7 @@ namespace PCCenter
             if (((Button)sender).Tag is ConnRow r)
             {
                 string err = ConnTools.Launch(r.Conn);
-                ConnStatus.Text = err ?? "נפתח חלון חיבור: " + r.Name;
+                ConnStatus.Text = err ?? "Connection window opened: " + r.Name;
             }
         }
 
@@ -183,7 +183,7 @@ namespace PCCenter
         {
             if (((Button)sender).Tag is ConnRow r)
             {
-                if (MessageBox.Show(this, "להסיר את החיבור '" + r.Name + "' מהרשימה?", "PC Center", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show(this, "Remove the connection '" + r.Name + "' from the list?", "PC Center", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 _conns.Remove(r);
                 ConnStore.Save(_conns.Select(x => x.Conn));
             }
@@ -194,34 +194,34 @@ namespace PCCenter
         async void OnInstallPutty(object sender, RoutedEventArgs e)
         {
             if (MessageBox.Show(this,
-                "להתקין את PuTTY?\n\nמקור: winget, החבילה הרשמית PuTTY.PuTTY (הורדה קטנה של כמה MB).\nתיפתח חלון התקנה, ייתכן שתתבקש אישור UAC.",
-                "התקנת PuTTY", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            ConnStatus.Text = "מתקין PuTTY...";
+                "Install PuTTY?\n\nSource: winget, the official PuTTY.PuTTY package (a small download of a few MB).\nAn installer window will open, and you may be asked for UAC approval.",
+                "Install PuTTY", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            ConnStatus.Text = "Installing PuTTY...";
             try
             {
                 var psi = new ProcessStartInfo("winget", "install --id PuTTY.PuTTY -e --source winget --accept-package-agreements --accept-source-agreements") { UseShellExecute = true };
                 await Task.Run(() => { using (var p = Process.Start(psi)) p?.WaitForExit(); });
             }
-            catch (Exception ex) { ConnStatus.Text = "ההתקנה נכשלה: " + ex.Message; return; }
+            catch (Exception ex) { ConnStatus.Text = "Installation failed: " + ex.Message; return; }
             RefreshConnBadges();
-            ConnStatus.Text = ConnTools.Putty() != null ? "PuTTY הותקן." : "ההתקנה לא הסתיימה. נסה שוב.";
+            ConnStatus.Text = ConnTools.Putty() != null ? "PuTTY installed." : "Installation did not finish. Try again.";
         }
 
         async void OnEnableTelnet(object sender, RoutedEventArgs e)
         {
             if (MessageBox.Show(this,
-                "להפעיל את תכונת Telnet של ווינדוס?\n\nווינדוס מתקין אותה מהקבצים שלו (בלי הורדה מהאינטרנט). דרוש אישור UAC, ובדרך כלל אין צורך באתחול.",
-                "הפעלת Telnet", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            ConnStatus.Text = "מפעיל את Telnet...";
+                "Enable the Windows Telnet feature?\n\nWindows installs it from its own files (no internet download). UAC approval is required, and a restart is usually not needed.",
+                "Enable Telnet", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            ConnStatus.Text = "Enabling Telnet...";
             try
             {
                 var psi = new ProcessStartInfo("dism.exe", "/online /Enable-Feature /FeatureName:TelnetClient /NoRestart") { UseShellExecute = true, Verb = "runas" };
                 await Task.Run(() => { using (var p = Process.Start(psi)) p?.WaitForExit(); });
             }
-            catch (Win32Exception) { ConnStatus.Text = "בוטל (לא אושר ב-UAC)."; return; }
-            catch (Exception ex) { ConnStatus.Text = "ההפעלה נכשלה: " + ex.Message; return; }
+            catch (Win32Exception) { ConnStatus.Text = "Cancelled (not approved in UAC)."; return; }
+            catch (Exception ex) { ConnStatus.Text = "Enabling failed: " + ex.Message; return; }
             RefreshConnBadges();
-            ConnStatus.Text = ConnTools.Telnet() != null ? "Telnet הופעל." : "התכונה לא הופעלה.";
+            ConnStatus.Text = ConnTools.Telnet() != null ? "Telnet enabled." : "The feature was not enabled.";
         }
 
         // ---------- one-off ping ----------
@@ -229,9 +229,9 @@ namespace PCCenter
         async void OnPingOnce(object sender, RoutedEventArgs e)
         {
             string host = (PingHostBox.Text ?? "").Trim();
-            if (!Regex.IsMatch(host, @"^[A-Za-z0-9._\-]{1,100}$")) { PingOut.Text = "הכנס כתובת תקינה, למשל 192.168.1.20 או google.com"; return; }
+            if (!Regex.IsMatch(host, @"^[A-Za-z0-9._\-]{1,100}$")) { PingOut.Text = "Enter a valid address, e.g. 192.168.1.20 or google.com"; return; }
             BtnPingOnce.IsEnabled = false;
-            PingOut.Text = "בודק " + host + "...";
+            PingOut.Text = "Checking " + host + "...";
             try
             {
                 var times = new System.Collections.Generic.List<long>();
@@ -244,8 +244,8 @@ namespace PCCenter
                         await Task.Delay(250);
                     }
                 PingOut.Text = times.Count == 0
-                    ? host + ": אין מענה"
-                    : host + ": ממוצע ‎" + times.Average().ToString("0") + " ms · מקסימום ‎" + times.Max() + " ms · אובדן ‎" + (100 * (sent - times.Count) / sent) + "%";
+                    ? host + ": no reply"
+                    : host + ": avg " + times.Average().ToString("0") + " ms · max " + times.Max() + " ms · loss " + (100 * (sent - times.Count) / sent) + "%";
             }
             finally { BtnPingOnce.IsEnabled = true; }
         }

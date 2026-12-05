@@ -88,7 +88,7 @@ namespace PCCenter
         public static void SaveSettings(UpdSettings s) { try { Directory.CreateDirectory(Dir); File.WriteAllText(SetFile, JsonSerializer.Serialize(s)); } catch { } }
         public static UpdResult LoadCache()
         {
-            try { if (File.Exists(CacheFile)) return JsonSerializer.Deserialize<UpdResult>(File.ReadAllText(CacheFile)); } catch { }
+            try { if (File.Exists(CacheFile)) { string t = File.ReadAllText(CacheFile); if (System.Text.RegularExpressions.Regex.IsMatch(t, "[֐-׿]")) return null; return JsonSerializer.Deserialize<UpdResult>(t); } } catch { }
             return null;
         }
         public static void SaveCache(UpdResult r) { try { Directory.CreateDirectory(Dir); File.WriteAllText(CacheFile, JsonSerializer.Serialize(r)); } catch { } }
@@ -109,9 +109,9 @@ namespace PCCenter
         static string WinErr(Exception ex)
         {
             var c = ex as COMException ?? ex.InnerException as COMException;
-            if (c != null && (uint)c.ErrorCode == 0x80240437) return "שירות העדכונים של ווינדוס כבוי או חסום.";
-            if (c != null && (uint)c.ErrorCode == 0x80072EE7) return "אין חיבור לשרתי העדכונים של מיקרוסופט.";
-            return "לא הצלחתי לבדוק עדכוני ווינדוס: " + ex.Message;
+            if (c != null && (uint)c.ErrorCode == 0x80240437) return "The Windows Update service is off or blocked.";
+            if (c != null && (uint)c.ErrorCode == 0x80072EE7) return "No connection to Microsoft update servers.";
+            return "Could not check for Windows updates: " + ex.Message;
         }
 
         // ---------- Windows Update ----------
@@ -119,7 +119,7 @@ namespace PCCenter
         {
             var list = new List<UpdItem>();
             var t = Type.GetTypeFromProgID("Microsoft.Update.Session");
-            if (t == null) throw new Exception("רכיב Windows Update לא זמין");
+            if (t == null) throw new Exception("Windows Update component is not available");
             dynamic session = Activator.CreateInstance(t);
             dynamic searcher = session.CreateUpdateSearcher();
             dynamic res = searcher.Search("IsInstalled=0 and IsHidden=0");
@@ -166,29 +166,29 @@ namespace PCCenter
         {
             string e;
             if (driver)
-                e = "עדכון דרייבר (התוכנה שמדברת עם רכיב חומרה במחשב). בדרך כלל מתקן באג או משפר תאימות. אם הכול עובד תקין, אפשר לדלג, ורצוי להתקין רק אם יש תקלה ברכיב הזה.";
+                e = "Driver update (the software that talks to a hardware component). Usually fixes a bug or improves compatibility. If everything works fine you can skip it; install only if you have a problem with this component.";
             else if (feature)
-                e = "עדכון גרסה גדול של ווינדוס: תכונות חדשות ושיפורים רבים. ההתקנה ארוכה ודורשת הפעלה מחדש, מומלץ לעשות אותה בזמן פנוי ואחרי נקודת שחזור.";
+                e = "Major Windows version update: new features and many improvements. Installation is long and requires a restart; best done when you have free time and after a restore point.";
             else if (Has(title, "Cumulative"))
-                e = "עדכון חודשי מצטבר: אוסף את כל התיקונים של ווינדוס. סוגר פרצות אבטחה ומתקן באגים ביציבות ובביצועים. זה העדכון הכי חשוב לשמור עליו מעודכן.";
+                e = "Monthly cumulative update: collects all Windows fixes. Closes security holes and fixes stability and performance bugs. The most important update to keep current.";
             else if (Has(title, ".NET"))
-                e = "עדכון ל-.NET, רכיב שתוכנות רבות נשענות עליו. מתקן אבטחה ויציבות ולא משנה כלום בשימוש היומיומי.";
+                e = "Update to .NET, a component many apps rely on. Fixes security and stability and changes nothing in daily use.";
             else if (Has(title, "Malicious Software Removal"))
-                e = "כלי הסרת תוכנות זדוניות של מיקרוסופט: סורק פעם בחודש ומסיר איומים נפוצים. קטן ובטוח.";
+                e = "Microsoft Malicious Software Removal Tool: scans monthly and removes common threats. Small and safe.";
             else if (Has(title, "Edge"))
-                e = "עדכון לדפדפן Edge: תיקוני אבטחה ושיפורי מהירות.";
+                e = "Edge browser update: security fixes and speed improvements.";
             else if (Has(title, "Defender") || Has(title, "Platform"))
-                e = "עדכון לרכיבי Microsoft Defender (האנטי-וירוס של ווינדוס): משפר זיהוי איומים ויציבות.";
+                e = "Microsoft Defender (Windows antivirus) update: improves threat detection and stability.";
             else if (Has(title, "Office"))
-                e = "עדכון ל-Office: תיקוני אבטחה ויציבות בתוכנות האופיס.";
+                e = "Office update: security and stability fixes for the Office apps.";
             else if (cats.Any(c => Has(c, "Security")) || sev == "Critical" || sev == "Important")
-                e = "עדכון אבטחה: סוגר פרצה שאפשר לנצל כדי לפגוע במחשב. מומלץ להתקין בהקדם.";
+                e = "Security update: closes a hole that could be exploited to harm the PC. Install soon.";
             else
-                e = "עדכון של ווינדוס: תיקוני באגים ושיפורי יציבות. מומלץ להתקין כשנוח.";
-            if (sev == "Critical") e += " דרגת חומרה: קריטית.";
-            else if (sev == "Important") e += " דרגת חומרה: חשובה.";
-            if (reboot) e += " דורש הפעלה מחדש.";
-            if (mb > 0) e += " גודל: " + (mb >= 1024 ? (mb / 1024.0).ToString("0.0") + " GB" : mb + " MB") + ".";
+                e = "Windows update: bug fixes and stability improvements. Install when convenient.";
+            if (sev == "Critical") e += " Severity: critical.";
+            else if (sev == "Important") e += " Severity: important.";
+            if (reboot) e += " Requires a restart.";
+            if (mb > 0) e += " Size: " + (mb >= 1024 ? (mb / 1024.0).ToString("0.0") + " GB" : mb + " MB") + ".";
             return e;
         }
 
@@ -235,24 +235,24 @@ namespace PCCenter
         public static VerifyResult Verify(InstRec rec)
         {
             var v = new VerifyResult();
-            foreach (var it in rec.Items.Where(i => !i.Ok)) { v.Level = Math.Max(v.Level, 1); v.Lines.Add("לא הותקן: " + it.Title + (it.Note != "" ? " (" + it.Note + ")" : "")); }
+            foreach (var it in rec.Items.Where(i => !i.Ok)) { v.Level = Math.Max(v.Level, 1); v.Lines.Add("Not installed: " + it.Title + (it.Note != "" ? " (" + it.Note + ")" : "")); }
             var good = rec.Items.Where(i => i.Ok && i.Kind != "app").ToList();
             try
             {
                 var hist = History(31);
                 foreach (var it in good)
                     if (hist.Any(h => !h.Ok && h.When > rec.When && ((it.Key != "" && h.Uid == it.Key) || (it.Kb != "" && h.Kb == it.Kb))))
-                    { v.Level = Math.Max(v.Level, 1); v.Lines.Add("ווינדוס ביטלה את העדכון בזמן ההפעלה מחדש: " + it.Title); }
+                    { v.Level = Math.Max(v.Level, 1); v.Lines.Add("Windows rolled back the update during restart: " + it.Title); }
             }
             catch { }
             int crashes = 0; try { crashes = CountCrash(rec.When); } catch { }
             if (crashes > 0)
             {
                 v.Level = 2;
-                v.Lines.Add("נרשמו " + crashes + " קריסות או כיבויים לא צפויים מאז ההתקנה.");
+                v.Lines.Add("" + crashes + " crashes or unexpected shutdowns recorded since the installation.");
                 foreach (var it in good) if (it.Kb != "") v.BadKbs.Add(it.Kb);
             }
-            if (v.Lines.Count == 0) v.Lines.Add("העדכונים הותקנו ולא נמצאה בעיה: אין קריסות ואין עדכון שבוטל.");
+            if (v.Lines.Count == 0) v.Lines.Add("The updates were installed and no problem was found: no crashes and no rolled-back update.");
             return v;
         }
 
@@ -275,9 +275,9 @@ namespace PCCenter
         /// <summary>Plain-language reason for a failed winget upgrade.</summary>
         public static string FriendlyWinget(uint rc, string tail)
         {
-            if (rc == 0x8A15008E) return "winget לא יכול לעדכן את התוכנה הזאת על גבי הקיימת, כי סוג ההתקנה של הגרסה החדשה שונה. צריך להסיר אותה ולהתקין את החדשה ידנית (גבה קודם את ההגדרות שלה)";
-            if (rc == 0x8A150010 || rc == 0x8A15010D) return "winget לא מצא התאמה לעדכון הזה";
-            return "קוד 0x" + rc.ToString("X8") + (string.IsNullOrEmpty(tail) ? "" : ": " + tail);
+            if (rc == 0x8A15008E) return "winget cannot update this app over the existing one because the new version uses a different installer type. Uninstall it and install the new one manually (back up its settings first)";
+            if (rc == 0x8A150010 || rc == 0x8A15010D) return "winget found no match for this update";
+            return "Code 0x" + rc.ToString("X8") + (string.IsNullOrEmpty(tail) ? "" : ": " + tail);
         }
 
         /// <summary>Windows 11 "Administrator protection" (TypeOfAdminApproval = 2): some installers refuse to run elevated under it.</summary>
@@ -289,13 +289,13 @@ namespace PCCenter
         /// <summary>Runs winget upgrade for one package as the normal user. The installer asks for elevation itself only if it needs it.</summary>
         public static (uint code, string tail) UpgradeApp(string id)
         {
-            if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) return (1, "מזהה תוכנה לא תקין");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) return (1, "Invalid app ID");
             var psi = new ProcessStartInfo("winget", "upgrade --id " + id + " --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity")
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
             using (var p = Process.Start(psi))
             {
                 var o = p.StandardOutput.ReadToEndAsync();
-                if (!p.WaitForExit(1800000)) { try { p.Kill(); } catch { } return (1, "ההתקנה לא הסתיימה בזמן"); }
+                if (!p.WaitForExit(1800000)) { try { p.Kill(); } catch { } return (1, "Installation did not finish in time"); }
                 var last = o.Result.Replace("\r", "\n").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 3 && !l.All(ch => "-\\|/ █▒".Contains(ch))).LastOrDefault() ?? "";
                 return ((uint)p.ExitCode, last.Length > 160 ? last.Substring(0, 160) : last);
             }
@@ -319,11 +319,11 @@ namespace PCCenter
                 using (var p = Process.Start(psi))
                 {
                     var o = p.StandardOutput.ReadToEndAsync();
-                    if (!p.WaitForExit(120000)) { try { p.Kill(); } catch { } error = "winget לא הגיב בזמן."; return list; }
+                    if (!p.WaitForExit(120000)) { try { p.Kill(); } catch { } error = "winget did not respond in time."; return list; }
                     outp = o.Result;
                 }
             }
-            catch { error = "winget לא מותקן במחשב (בדיקת עדכוני תוכנות מדלגת)."; return list; }
+            catch { error = "winget is not installed on this PC (app update check is skipped)."; return list; }
 
             var lines = outp.Replace("\r\n", "\n").Split('\n').Select(l => l.Contains('\r') ? l.Substring(l.LastIndexOf('\r') + 1) : l).ToList();
             int h = lines.FindIndex(l => l.Contains("Id") && l.Contains("Version") && l.Contains("Available"));
@@ -357,18 +357,18 @@ namespace PCCenter
             string n = name + " " + id;
             string what;
             if (Has(n, "chrome") || Has(n, "firefox") || Has(n, "edge") || Has(n, "brave") || Has(n, "opera"))
-                what = "דפדפן: זו התוכנה שהכי חשופה לאינטרנט, ולכן עדכון שלה כמעט תמיד כולל תיקוני אבטחה חשובים.";
+                what = "Browser: the app most exposed to the internet, so its updates almost always include important security fixes.";
             else if (Has(n, "zoom") || Has(n, "teams") || Has(n, "discord") || Has(n, "telegram") || Has(n, "whatsapp"))
-                what = "תוכנת תקשורת: מתקנת תקלות אבטחה ובאגים בשיחות והודעות.";
+                what = "Communication app: fixes security issues and bugs in calls and messages.";
             else if (Has(n, "java") || Has(n, "python") || Has(n, "node") || Has(n, "git") || Has(n, "runtime"))
-                what = "רכיב שתוכנות אחרות נשענות עליו: עדכון מתקן אבטחה ויציבות.";
+                what = "A component other apps rely on: the update fixes security and stability.";
             else if (Has(n, "adobe") || Has(n, "acrobat") || Has(n, "reader"))
-                what = "תוכנת מסמכים: גם קבצי PDF יכולים לנצל פרצות, ולכן כדאי לעדכן.";
+                what = "Document app: even PDF files can exploit vulnerabilities, so it is worth updating.";
             else if (Has(n, "vlc") || Has(n, "spotify") || Has(n, "steam") || Has(n, "notepad") || Has(n, "7-zip") || Has(n, "winrar"))
-                what = "תוכנה יומיומית: בדרך כלל תיקוני באגים קטנים ולעיתים שיפור ביצועים.";
+                what = "Everyday app: usually small bug fixes and sometimes better performance.";
             else
-                what = "גרסה חדשה של התוכנה: בדרך כלל תיקוני אבטחה, תיקוני באגים ולפעמים תכונות חדשות.";
-            return what + " הגרסה עולה מ-" + cur + " ל-" + av + ". מתעדכן בדרך כלל בלי הפעלה מחדש.";
+                what = "New version of the app: usually security fixes, bug fixes and sometimes new features.";
+            return what + " Version goes from " + cur + " to " + av + ". Usually updates without a restart.";
         }
     }
 
@@ -414,19 +414,19 @@ namespace PCCenter
             a.ThresholdDays = s.RestartDays > 0 ? s.RestartDays : auto;
             string days = a.UptimeDays.ToString("0.#");
 
-            a.Profile = "זוהה: " + (a.Kind == "laptop" ? "מחשב נייד" : a.Kind == "server" ? "שרת" : "מחשב נייח") + " · " + a.RamGb + "GB זיכרון · " + a.Cores + " ליבות" +
-                        (a.Weak && a.Kind != "server" ? " (מחשב צנוע, ולכן מומלץ לאתחל בתדירות גבוהה יותר)" : "") + "\n" +
-                        (a.Kind == "server" ? "בשרת לא מוצעת הפעלה מחדש אוטומטית: רק בחלון תחזוקה מתואם."
-                         : "המלצה: הפעלה מחדש לפחות כל " + a.ThresholdDays + " ימים" + (a.Kind == "laptop" ? ". נייד בדרך כלל נכנס לשינה במקום להיכבות, ולכן הזמן מצטבר בלי שמרגישים." : "."));
+            a.Profile = "Detected: " + (a.Kind == "laptop" ? "laptop" : a.Kind == "server" ? "server" : "desktop PC") + " · " + a.RamGb + "GB RAM · " + a.Cores + " cores" +
+                        (a.Weak && a.Kind != "server" ? " (modest PC, so restarting more often is recommended)" : "") + "\n" +
+                        (a.Kind == "server" ? "No automatic restart is suggested on a server: only in a coordinated maintenance window."
+                         : "Recommendation: restart at least every " + a.ThresholdDays + " days" + (a.Kind == "laptop" ? ". A laptop usually sleeps instead of shutting down, so uptime builds up unnoticed." : "."));
 
             bool over = a.ThresholdDays > 0 && a.UptimeDays >= a.ThresholdDays;
             a.NeedsRestart = (a.Pending || over) && a.Kind != "server";
-            if (a.Pending) a.Headline = "יש עדכון שממתין להפעלה מחדש (המחשב דולק " + days + " ימים)";
-            else if (over) a.Headline = "המחשב דולק " + days + " ימים ברצף, ומומלץ להפעיל מחדש";
-            else a.Headline = "המחשב דולק " + days + " ימים. אין צורך בהפעלה מחדש כרגע";
+            if (a.Pending) a.Headline = "An update is waiting for a restart (PC on for " + days + " days)";
+            else if (over) a.Headline = "The PC has been on for " + days + " days in a row; a restart is recommended";
+            else a.Headline = "The PC has been on for " + days + " days. No restart needed right now";
 
-            a.Why = "הפעלה מחדש מנקה זיכרון שתוכנות לא שחררו ומפיגה האטות, משלימה התקנת עדכוני אבטחה (עד אז הם לא פעילים), ומאפסת דרייברים ושירותים שנתקעו." +
-                    (a.FastStartup ? " שים לב: עם Fast Startup, כיבוי רגיל לא מאפס את המחשב, ורק 'הפעלה מחדש' (Restart) מאפסת באמת." : "");
+            a.Why = "A restart clears memory that apps did not release and removes slowdowns, completes security update installation (until then they are not active), and resets stuck drivers and services." +
+                    (a.FastStartup ? " Note: with Fast Startup, a normal shutdown does not reset the PC; only 'Restart' truly does." : "");
             return a;
         }
 

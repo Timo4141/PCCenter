@@ -23,8 +23,8 @@ namespace PCCenter
             using (var p = Process.Start(psi))
             {
                 string o = p.StandardOutput.ReadToEnd();
-                if (!p.WaitForExit(30000)) { try { p.Kill(); } catch { } return "netsh לא הגיב"; }
-                return p.ExitCode == 0 ? null : (string.IsNullOrWhiteSpace(o) ? "netsh נכשל (קוד " + p.ExitCode + ")" : o.Trim().Split('\n')[0].Trim());
+                if (!p.WaitForExit(30000)) { try { p.Kill(); } catch { } return "netsh did not respond"; }
+                return p.ExitCode == 0 ? null : (string.IsNullOrWhiteSpace(o) ? "netsh failed (code " + p.ExitCode + ")" : o.Trim().Split('\n')[0].Trim());
             }
         }
 
@@ -49,10 +49,10 @@ namespace PCCenter
             var nw = NetAdvanced.FromB64(newB64); var old = NetAdvanced.FromB64(oldB64);
             int s; if (!int.TryParse(secs, out s)) s = 60; s = Math.Max(15, Math.Min(300, s));
             string err = NetAdvanced.Validate(nw); if (err != null) return "ERR|" + err;
-            if (!System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == nw.Name)) return "ERR|הכרטיס לא נמצא";
+            if (!System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == nw.Name)) return "ERR|Adapter not found";
             old.Name = nw.Name;
             if (NetAdvanced.Validate(old) != null) old = new NetCfg { Name = nw.Name, Dhcp = true };       // cannot describe the old state exactly: fall back to DHCP
-            lock (NetLock) { if (_netOld != null) return "ERR|כבר יש שינוי שממתין לאישור"; }
+            lock (NetLock) { if (_netOld != null) return "ERR|A change is already waiting for confirmation"; }
             string e = ApplyNet(nw);
             if (e != null) { ApplyNet(old); return "ERR|" + e; }
             lock (NetLock)
@@ -120,9 +120,9 @@ namespace PCCenter
         {
             var ids = Encoding.UTF8.GetString(Convert.FromBase64String(b64)).Split(',')
                 .Where(x => Regex.IsMatch(x, "^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$")).Select(x => x.ToLowerInvariant()).ToHashSet();
-            if (ids.Count == 0) return "ERR|לא נבחרו עדכונים תקינים";
+            if (ids.Count == 0) return "ERR|No valid updates selected";
             var t = Type.GetTypeFromProgID("Microsoft.Update.Session");
-            if (t == null) return "ERR|Windows Update לא זמין";
+            if (t == null) return "ERR|Windows Update is not available";
             dynamic session = Activator.CreateInstance(t);
             dynamic searcher = session.CreateUpdateSearcher();
             dynamic res = searcher.Search("IsInstalled=0 and IsHidden=0");
@@ -135,10 +135,10 @@ namespace PCCenter
                 try { if (!(bool)u.EulaAccepted) u.AcceptEula(); } catch { }
                 coll.Add(u); uids.Add(uid); titles.Add((string)u.Title);
             }
-            if (uids.Count == 0) return "ERR|העדכונים לא נמצאו יותר (ייתכן שכבר הותקנו)";
+            if (uids.Count == 0) return "ERR|The updates were not found anymore (they may already be installed)";
             dynamic dl = session.CreateUpdateDownloader(); dl.Updates = coll;
             dynamic dres = dl.Download();
-            if ((int)dres.ResultCode == 4 || (int)dres.ResultCode == 5) return "ERR|ההורדה נכשלה (קוד " + (int)dres.ResultCode + ")";
+            if ((int)dres.ResultCode == 4 || (int)dres.ResultCode == 5) return "ERR|Download failed (code " + (int)dres.ResultCode + ")";
             dynamic inst = session.CreateUpdateInstaller(); inst.Updates = coll; inst.AllowSourcePrompts = false;
             dynamic ires = inst.Install();
             var rows = new List<string>();
@@ -153,31 +153,31 @@ namespace PCCenter
         /// <summary>WUUNINSTALL|kb number. Reply: OK|reboot(0/1) or ERR|text.</summary>
         static string WuUninstall(string kb)
         {
-            if (!Regex.IsMatch(kb, "^[0-9]{6,8}$")) return "ERR|מספר KB לא תקין";
+            if (!Regex.IsMatch(kb, "^[0-9]{6,8}$")) return "ERR|Invalid KB number";
             var psi = new ProcessStartInfo("wusa.exe", "/uninstall /kb:" + kb + " /quiet /norestart") { UseShellExecute = false, CreateNoWindow = true };
             using (var p = Process.Start(psi))
             {
-                if (!p.WaitForExit(900000)) { try { p.Kill(); } catch { } return "ERR|ההסרה לא הסתיימה בזמן"; }
+                if (!p.WaitForExit(900000)) { try { p.Kill(); } catch { } return "ERR|Uninstall did not finish in time"; }
                 uint rc = (uint)p.ExitCode;
                 if (rc == 0) return "OK|0";
                 if (rc == 3010) return "OK|1";
-                if (rc == 2359303) return "ERR|העדכון כבר לא מותקן";
-                if (rc == 2359302) return "ERR|העדכון כבר מותקן או לא רלוונטי";
-                if (rc == 5 || rc == 1) return "ERR|ווינדוס לא מאפשרת להסיר את העדכון הזה (עדכון מצטבר או מערכת). אפשר לשחזר מנקודת שחזור.";
-                return "ERR|ההסרה נכשלה (קוד " + rc + "). אפשר לשחזר מנקודת שחזור.";
+                if (rc == 2359303) return "ERR|The update is no longer installed";
+                if (rc == 2359302) return "ERR|The update is already installed or not applicable";
+                if (rc == 5 || rc == 1) return "ERR|Windows does not allow removing this update (cumulative or system update). You can restore from a restore point.";
+                return "ERR|Uninstall failed (code " + rc + "). You can restore from a restore point.";
             }
         }
 
         /// <summary>APPUPGRADE|winget id. Reply: OK|exitCode|tail.</summary>
         static string AppUpgrade(string id)
         {
-            if (!Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) return "ERR|מזהה תוכנה לא תקין";
+            if (!Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) return "ERR|Invalid app ID";
             var psi = new ProcessStartInfo("winget", "upgrade --id " + id + " --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity")
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
             using (var p = Process.Start(psi))
             {
                 var o = p.StandardOutput.ReadToEndAsync();
-                if (!p.WaitForExit(1800000)) { try { p.Kill(); } catch { } return "ERR|ההתקנה לא הסתיימה בזמן"; }
+                if (!p.WaitForExit(1800000)) { try { p.Kill(); } catch { } return "ERR|Installation did not finish in time"; }
                 string txt = o.Result.Replace("\r", "\n");
                 var last = txt.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 3 && !l.All(ch => "-\\|/ █▒".Contains(ch))).LastOrDefault() ?? "";
                 return "OK|" + (uint)p.ExitCode + "|" + Clean(last.Length > 160 ? last.Substring(0, 160) : last);

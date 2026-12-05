@@ -20,7 +20,7 @@ namespace PCCenter
                 if (Elevation.Active && DateTime.Now >= Elevation.Expires)
                 {
                     await Elevation.Stop();
-                    ElevStatus.Text = "ההרשאות המורחבות פגו ונסגרו אוטומטית.";
+                    ElevStatus.Text = "Elevated permissions expired and were closed automatically.";
                 }
                 UpdateElevUi();
                 SensorsTimerTick();
@@ -45,17 +45,17 @@ namespace PCCenter
             if (CapWinTemp.IsChecked == true) caps.Add(Elevation.CapWinTemp);
             if (CapSensors.IsChecked == true) caps.Add(Elevation.CapSensors);
             if (CapUpdates.IsChecked == true) caps.Add(Elevation.CapUpdates);
-            if (caps.Count == 0) { ElevStatus.Text = "סמן לפחות יכולת אחת."; return; }
+            if (caps.Count == 0) { ElevStatus.Text = "Select at least one capability."; return; }
             await StartElevation(caps, false);
         }
-        void ElevStatusLocked() { MessageBox.Show(this, Policy.LockedText + ": הרחבת הרשאות חסומה בארגון.", "PC Center", MessageBoxButton.OK, MessageBoxImage.Information); }
+        void ElevStatusLocked() { MessageBox.Show(this, Policy.LockedText + ": permission elevation is blocked by your organization.", "PC Center", MessageBoxButton.OK, MessageBoxImage.Information); }
 
 
         async void OnSuper(object sender, RoutedEventArgs e)
         {
             if (Policy.DisableElevation) { ElevStatusLocked(); return; }
-            string msg = "מצב SUPER POWER מפעיל את כל היכולות בבת אחת למשך " + ElevMinutes() + " דקות, ואחר כך נסגר לבד.\n\n" +
-                         "בזמן הזה כל פעולה שהתוכנה מבקשת רצה עם הרשאות מנהל. החלון יסומן במסגרת אדומה.\n\nלהמשיך? יופיע חלון אישור של ווינדוס (UAC).";
+            string msg = "SUPER POWER mode enables all capabilities at once for " + ElevMinutes() + " minutes, then closes by itself.\n\n" +
+                         "During this time every action the app requests runs with administrator rights. The window will be marked with a red border.\n\nContinue? A Windows (UAC) approval prompt will appear.";
             if (MessageBox.Show(this, msg, "SUPER POWER", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             await StartElevation(Elevation.AllCaps.ToList(), true);
         }
@@ -63,9 +63,9 @@ namespace PCCenter
         async System.Threading.Tasks.Task StartElevation(List<string> caps, bool super)
         {
             BtnElev.IsEnabled = false; BtnSuper.IsEnabled = false;
-            ElevStatus.Text = "ממתין לאישור בחלון UAC...";
+            ElevStatus.Text = "Waiting for approval in the UAC window...";
             string err = await Elevation.Start(caps, ElevMinutes(), super);
-            ElevStatus.Text = err ?? (super ? "SUPER POWER פעיל." : "הרשאות מורחבות פעילות.");
+            ElevStatus.Text = err ?? (super ? "SUPER POWER active." : "Elevated permissions active.");
             _elevTimer.Start();
             UpdateElevUi();
             if (err == null && Elevation.Has(Elevation.CapRestore)) await LoadRestorePoints();
@@ -74,7 +74,7 @@ namespace PCCenter
         async void OnElevStop(object sender, RoutedEventArgs e)
         {
             await Elevation.Stop();
-            ElevStatus.Text = "ההרשאות המורחבות בוטלו.";
+            ElevStatus.Text = "Elevated permissions were cancelled.";
             UpdateElevUi();
         }
 
@@ -89,7 +89,7 @@ namespace PCCenter
             if (on)
             {
                 var left = Elevation.Expires - DateTime.Now; if (left < TimeSpan.Zero) left = TimeSpan.Zero;
-                ElevBannerText.Text = (sup ? "⚡ SUPER POWER פעיל" : "הרשאות מורחבות פעילות") + " · נסגר בעוד \u200E" + (int)left.TotalMinutes + ":" + left.Seconds.ToString("00") + " דקות";
+                ElevBannerText.Text = (sup ? "⚡ SUPER POWER active" : "Elevated permissions active") + " · closes in " + (int)left.TotalMinutes + ":" + left.Seconds.ToString("00") + " min";
                 ElevBanner.Visibility = Visibility.Visible;
                 ElevBanner.Background = sup ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4A, 0x14, 0x17)) : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2A, 0x21, 0x13));
             }
@@ -100,12 +100,12 @@ namespace PCCenter
                 SuperFrame.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.3, TimeSpan.FromSeconds(2)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
             else { SuperFrame.BeginAnimation(OpacityProperty, null); SuperFrame.Opacity = 1; }
 
-            string suffix = sup ? " - ⚡ SUPER POWER" : on ? " - הרשאות מורחבות" : "";
+            string suffix = sup ? " - ⚡ SUPER POWER" : on ? " - Elevated permissions" : "";
             if (suffix != _elevSuffix)
             {
                 if (_elevSuffix != "" && Title.EndsWith(_elevSuffix)) Title = Title.Substring(0, Title.Length - _elevSuffix.Length);
                 Title += suffix; _elevSuffix = suffix;
-                App.TrayText?.Invoke(sup ? "PC Center - SUPER POWER" : on ? "PC Center - הרשאות מורחבות" : "PC Center");
+                App.TrayText?.Invoke(sup ? "PC Center - SUPER POWER" : on ? "PC Center - Elevated permissions" : "PC Center");
                 App.TrayState?.Invoke(sup ? 2 : on ? 1 : 0);
             }
             if (!on) _elevTimer.Stop();
@@ -115,9 +115,9 @@ namespace PCCenter
 
         async void OnRestorePoint(object sender, RoutedEventArgs e)
         {
-            if (!Elevation.Has(Elevation.CapRestore)) { ActionStatus.Text = "צריך להרחיב הרשאות עם 'נקודת שחזור' מסומנת (או SUPER POWER)."; return; }
-            if (MessageBox.Show(this, "ליצור נקודת שחזור של ווינדוס עכשיו?\nווינדוס מאפשרת בדרך כלל נקודה אחת ל-24 שעות.", "נקודת שחזור", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            ActionStatus.Text = "יוצר נקודת שחזור (עד כמה דקות)...";
+            if (!Elevation.Has(Elevation.CapRestore)) { ActionStatus.Text = "Elevate permissions with 'Restore point' selected (or SUPER POWER)."; return; }
+            if (MessageBox.Show(this, "Create a Windows restore point now?\nWindows usually allows only one point every 24 hours.", "Restore point", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            ActionStatus.Text = "Creating restore point (may take a few minutes)...";
             var r = (await Elevation.Send("RESTORE")).Split('|');
             string why = r.Length > 1 ? r[1] : "";
             if (r[0] == "OK") ActionStatus.Text = r[1];
@@ -125,12 +125,12 @@ namespace PCCenter
             {
                 await LoadRestorePoints();
                 var last = (RpList.ItemsSource as List<RpItem>)?.FirstOrDefault();
-                ActionStatus.Text = "לא נוצרה נקודה חדשה: ווינדוס מאפשרת רק נקודת שחזור אחת בכל 24 שעות, וכבר נוצרה אחת" +
-                    (last != null ? " (" + last.Desc + ", " + last.Date + ")" : "") + ". אפשר לנסות שוב מחר, או להשתמש בנקודה הקיימת ברשימה.";
+                ActionStatus.Text = "No new point was created: Windows allows only one restore point every 24 hours, and one was already created" +
+                    (last != null ? " (" + last.Desc + ", " + last.Date + ")" : "") + ". You can try again tomorrow, or use the existing point in the list.";
             }
             else if (why == "DISABLED")
-                ActionStatus.Text = "הגנת המערכת כבויה בכונן C:, ולכן אי אפשר ליצור נקודות שחזור. אפשר להפעיל אותה בהגדרות ווינדוס תחת 'הגנת מערכת'.";
-            else ActionStatus.Text = "ווינדוס לא יצרה נקודת שחזור. נסה שוב מאוחר יותר.";
+                ActionStatus.Text = "System Protection is off on drive C:, so restore points cannot be created. You can enable it in Windows settings under 'System Protection'.";
+            else ActionStatus.Text = "Windows did not create a restore point. Try again later.";
             if (r[0] == "OK") await LoadRestorePoints();
         }
 
@@ -138,43 +138,43 @@ namespace PCCenter
 
         async void OnRpRefresh(object sender, RoutedEventArgs e)
         {
-            if (!Elevation.Has(Elevation.CapRestore)) { ActionStatus.Text = "צריך להרחיב הרשאות עם 'נקודת שחזור' מסומנת (או SUPER POWER)."; return; }
+            if (!Elevation.Has(Elevation.CapRestore)) { ActionStatus.Text = "Elevate permissions with 'Restore point' selected (or SUPER POWER)."; return; }
             await LoadRestorePoints();
         }
 
         async System.Threading.Tasks.Task LoadRestorePoints()
         {
             var r = (await Elevation.Send("RPLIST")).Split('|');
-            if (r[0] != "OK") { ActionStatus.Text = "לא הצלחתי לקרוא נקודות שחזור: " + (r.Length > 1 ? r[1] : ""); return; }
+            if (r[0] != "OK") { ActionStatus.Text = "Could not read restore points: " + (r.Length > 1 ? r[1] : ""); return; }
             var items = (r.Length > 1 ? r[1] : "").Split(new[] { '~' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(x => x.Split('^')).Where(f => f.Length >= 3)
-                .Select(f => new RpItem { Seq = f[0], Date = "‎" + f[1], Desc = f[2] })
+                .Select(f => new RpItem { Seq = f[0], Date = f[1], Desc = f[2] })
                 .OrderByDescending(i => i.Date).ToList();
             RpList.ItemsSource = items;
-            RpCount.Text = items.Count == 0 ? "אין נקודות שחזור." : items.Count == 1 ? "נקודת שחזור אחת" : "‎" + items.Count + " נקודות שחזור";
+            RpCount.Text = items.Count == 0 ? "No restore points." : items.Count == 1 ? "1 restore point" : items.Count + " restore points";
         }
 
         async void OnRpRestore(object sender, RoutedEventArgs e)
         {
             var it = ((System.Windows.Controls.Button)sender).Tag as RpItem;
             if (it == null || !Elevation.Has(Elevation.CapRestore)) return;
-            string msg = "לשחזר את המחשב לנקודה:\n" + it.Desc + "  (" + it.Date + ")\n\n" +
-                         "המחשב יופעל מחדש מיד, ושינויים בתוכנות ובהגדרות שנעשו אחרי הנקודה יאבדו. קבצים אישיים לא נמחקים.\n" +
-                         "שמור את העבודה שלך לפני שממשיכים.\n\nלהמשיך?";
-            if (MessageBox.Show(this, msg, "שחזור מערכת", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            ActionStatus.Text = "מתחיל שחזור...";
+            string msg = "Restore the computer to this point:\n" + it.Desc + "  (" + it.Date + ")\n\n" +
+                         "The computer will restart immediately, and changes to apps and settings made after the point will be lost. Personal files are not deleted.\n" +
+                         "Save your work before continuing.\n\nContinue?";
+            if (MessageBox.Show(this, msg, "System restore", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            ActionStatus.Text = "Starting restore...";
             var r = (await Elevation.Send("RPRESTORE|" + it.Seq)).Split('|');
-            ActionStatus.Text = r[0] == "OK" ? r[1] : "השחזור נכשל: " + (r.Length > 1 ? r[1] : "");
+            ActionStatus.Text = r[0] == "OK" ? r[1] : "Restore failed: " + (r.Length > 1 ? r[1] : "");
         }
 
         async void OnRpDelete(object sender, RoutedEventArgs e)
         {
             var it = ((System.Windows.Controls.Button)sender).Tag as RpItem;
             if (it == null || !Elevation.Has(Elevation.CapRestore)) return;
-            string msg = "למחוק את נקודת השחזור?\n" + it.Desc + "  (" + it.Date + ")\n\nהמחיקה סופית ואי אפשר יהיה לחזור לנקודה הזאת. המחשב והקבצים לא ישתנו.";
-            if (MessageBox.Show(this, msg, "מחיקת נקודת שחזור", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            string msg = "Delete this restore point?\n" + it.Desc + "  (" + it.Date + ")\n\nDeletion is permanent and you will not be able to return to this point. The computer and files will not change.";
+            if (MessageBox.Show(this, msg, "Delete restore point", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             var r = (await Elevation.Send("RPDELETE|" + it.Seq)).Split('|');
-            ActionStatus.Text = r[0] == "OK" ? r[1] : "המחיקה נכשלה. נסה שוב או מחק דרך 'פתח שחזור מערכת של ווינדוס'.";
+            ActionStatus.Text = r[0] == "OK" ? r[1] : "Deletion failed. Try again or delete it through 'Open Windows System Restore'.";
             await LoadRestorePoints();
         }
 
@@ -186,11 +186,11 @@ namespace PCCenter
 
         async void OnWinTempHelper(object sender, RoutedEventArgs e)
         {
-            if (!Elevation.Has(Elevation.CapWinTemp)) { ActionStatus.Text = "צריך להרחיב הרשאות עם 'Windows Temp' מסומן (או SUPER POWER)."; return; }
-            if (MessageBox.Show(this, "למחוק לצמיתות קבצים זמניים ישנים (מעל שעה) מ-C:\\Windows\\Temp?\nקבצים שבשימוש יידלגו.", "ניקוי Windows Temp", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            ActionStatus.Text = "מנקה...";
+            if (!Elevation.Has(Elevation.CapWinTemp)) { ActionStatus.Text = "Elevate permissions with 'Windows Temp' selected (or SUPER POWER)."; return; }
+            if (MessageBox.Show(this, "Permanently delete old temporary files (older than 1 hour) from C:\\Windows\\Temp?\nFiles in use will be skipped.", "Clean Windows Temp", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            ActionStatus.Text = "Cleaning...";
             var r = (await Elevation.Send("WINTEMP")).Split('|');
-            ActionStatus.Text = r[0] == "OK" ? "נוקו " + FmtSize(long.Parse(r[1])) + (r[2] != "0" ? ". \u200E" + r[2] + " קבצים דולגו." : ".") : "נכשל: " + (r.Length > 1 ? r[1] : "");
+            ActionStatus.Text = r[0] == "OK" ? "Cleaned " + FmtSize(long.Parse(r[1])) + (r[2] != "0" ? ". " + r[2] + " files skipped." : ".") : "Failed: " + (r.Length > 1 ? r[1] : "");
         }
     }
 }

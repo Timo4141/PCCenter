@@ -89,9 +89,9 @@ namespace PCCenter
             if (w < 50 || hgt < 30) return;
             var from = DateTime.Now.AddHours(-_histHours);
             var pts = _hist.Where(x => x.T >= from).ToList();
-            HistInfo.Text = pts.Count < 2 ? "עדיין אין מספיק נתונים. הנתונים נאספים בכל דקה כשהתוכנה פועלת."
-                : "ממוצע מעבד ‎" + pts.Average(x => x.Cpu).ToString("0") + "% · שיא ‎" + pts.Max(x => x.Cpu).ToString("0")
-                  + "% · ממוצע זיכרון ‎" + pts.Average(x => x.Ram).ToString("0") + "% · שיא ‎" + pts.Max(x => x.Ram).ToString("0") + "% · " + pts.Count + " דגימות";
+            HistInfo.Text = pts.Count < 2 ? "Not enough data yet. Data is collected every minute while the app is running."
+                : "CPU average " + pts.Average(x => x.Cpu).ToString("0") + "% · peak " + pts.Max(x => x.Cpu).ToString("0")
+                  + "% · RAM average " + pts.Average(x => x.Ram).ToString("0") + "% · peak " + pts.Max(x => x.Ram).ToString("0") + "% · " + pts.Count + " samples";
             foreach (var y in new[] { 0.25, 0.5, 0.75 })
                 HistCanvas.Children.Add(new System.Windows.Shapes.Line { X1 = 0, X2 = w, Y1 = hgt * y, Y2 = hgt * y, Stroke = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)), StrokeThickness = 1 });
             if (pts.Count < 2) return;

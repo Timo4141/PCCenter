@@ -71,26 +71,26 @@ namespace PCCenter
         {
             if (_netPending) return;
             var n = SelectedNic();
-            if (n == null) { NetAdvStatus.Text = "לא נבחר כרטיס."; return; }
+            if (n == null) { NetAdvStatus.Text = "No adapter selected."; return; }
             var nw = new NetCfg { Name = n.Name, Dhcp = NetModeDhcp.IsChecked == true, Ip = NetIp.Text.Trim(), Mask = NetMask.Text.Trim(), Gateway = NetGw.Text.Trim(), Dns1 = NetDns1.Text.Trim(), Dns2 = NetDns2.Text.Trim() };
             string verr = NetAdvanced.Validate(nw);
             if (verr != null) { NetAdvStatus.Text = verr; return; }
             _netOldCfg = NetAdvanced.Read(n);
-            string msg = "לשנות את הגדרות הכרטיס \"" + n.Name + "\"?\n\n" +
-                         (nw.Dhcp ? "מעבר לכתובת אוטומטית (DHCP)." : "כתובת: " + nw.Ip + "\nמסכה: " + nw.Mask + "\nשער: " + (nw.Gateway == "" ? "ללא" : nw.Gateway) + "\nDNS: " + (nw.Dns1 == "" ? "ללא" : nw.Dns1 + (nw.Dns2 != "" ? ", " + nw.Dns2 : ""))) +
-                         "\n\nאחרי ההחלה יהיו לך 60 שניות לאשר שהחיבור עובד. אם לא תאשר, ההגדרות הקודמות יחזרו לבד.\nיופיע חלון אישור של ווינדוס (UAC).";
-            if (MessageBox.Show(this, msg, "שינוי הגדרות רשת", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            string msg = "Change the settings of adapter \"" + n.Name + "\"?\n\n" +
+                         (nw.Dhcp ? "Switch to automatic address (DHCP)." : "Address: " + nw.Ip + "\nMask: " + nw.Mask + "\nGateway: " + (nw.Gateway == "" ? "None" : nw.Gateway) + "\nDNS: " + (nw.Dns1 == "" ? "None" : nw.Dns1 + (nw.Dns2 != "" ? ", " + nw.Dns2 : ""))) +
+                         "\n\nAfter applying you will have 60 seconds to confirm the connection works. If you do not confirm, the previous settings are restored automatically.\nA Windows confirmation prompt (UAC) will appear.";
+            if (MessageBox.Show(this, msg, "Change network settings", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
 
             _netHadElev = Elevation.Active;
             BtnNetApply.IsEnabled = false;
-            NetAdvStatus.Text = "ממתין לאישור הרשאות (UAC)...";
+            NetAdvStatus.Text = "Waiting for permission approval (UAC)...";
             string err = await EnsureCaps(new[] { Elevation.CapNetwork }, 10, false);
             if (err != null) { NetAdvStatus.Text = err; BtnNetApply.IsEnabled = true; return; }
-            NetAdvStatus.Text = "מחיל...";
+            NetAdvStatus.Text = "Applying...";
             var r = (await Elevation.Send("NETSET|" + NetAdvanced.ToB64(nw) + "|" + NetAdvanced.ToB64(_netOldCfg) + "|60")).Split('|');
             if (r[0] != "OK")
             {
-                NetAdvStatus.Text = "השינוי נכשל: " + (r.Length > 1 ? r[1] : "") + ". ההגדרות הקודמות שוחזרו.";
+                NetAdvStatus.Text = "Change failed: " + (r.Length > 1 ? r[1] : "") + ". The previous settings were restored.";
                 BtnNetApply.IsEnabled = true;
                 if (!_netHadElev) { await Elevation.Stop(); UpdateElevUi(); }
                 return;
@@ -109,7 +109,7 @@ namespace PCCenter
             _netRevertTimer.Start();
         }
 
-        void UpdateRevertText() { NetRevertText.Text = "הוחל. האם החיבור עובד? חוזרים להגדרות הקודמות בעוד " + LRM + _netRevertLeft + " שניות."; }
+        void UpdateRevertText() { NetRevertText.Text = "Applied. Is the connection working? Reverting to the previous settings in " + _netRevertLeft + " seconds."; }
 
         async void OnNetKeep(object sender, RoutedEventArgs e) { await FinishNetChange(true, false); }
         async void OnNetRevertNow(object sender, RoutedEventArgs e) { await FinishNetChange(false, false); }
@@ -120,8 +120,8 @@ namespace PCCenter
             _netPending = false; _netRevertTimer?.Stop();
             NetRevertPanel.Visibility = Visibility.Collapsed;
             string res = (await Elevation.Send(keep ? "NETCONFIRM" : "NETREVERT")).Split('|')[0];
-            NetAdvStatus.Text = keep ? (res == "OK" ? "ההגדרות החדשות נשמרו." : "לא הצלחתי לאשר מול תהליך ההרשאות.") :
-                (res == "OK" ? (timeout ? "לא התקבל אישור בזמן, ולכן ההגדרות הקודמות שוחזרו." : "ההגדרות הקודמות שוחזרו.") : "השחזור נכשל, בדוק את הגדרות הכרטיס ידנית.");
+            NetAdvStatus.Text = keep ? (res == "OK" ? "The new settings were kept." : "Could not confirm with the elevated process.") :
+                (res == "OK" ? (timeout ? "No confirmation received in time, so the previous settings were restored." : "The previous settings were restored.") : "Restore failed, check the adapter settings manually.");
             BtnNetApply.IsEnabled = true;
             if (!_netHadElev) { await Elevation.Stop(); UpdateElevUi(); }
             await Task.Delay(1500); FillNetAdapters();
@@ -138,7 +138,7 @@ namespace PCCenter
                 var conns = await Task.Run(() => NetAdvanced.Connections());
                 var names = new Dictionary<int, string>();
                 foreach (var pid in conns.Select(c => c.Pid).Distinct())
-                    try { names[pid] = Process.GetProcessById(pid).ProcessName + ".exe"; } catch { names[pid] = pid == 4 ? "System" : "תהליך " + pid; }
+                    try { names[pid] = Process.GetProcessById(pid).ProcessName + ".exe"; } catch { names[pid] = pid == 4 ? "System" : "Process " + pid; }
                 var groups = conns.GroupBy(c => names[c.Pid]).OrderByDescending(g => g.Count()).Take(30).ToList();
 
                 var unknown = groups.SelectMany(g => g.Select(c => c.Remote)).Distinct().Where(ip => !_rdns.ContainsKey(ip)).Take(12).ToList();
@@ -151,13 +151,13 @@ namespace PCCenter
                     var hosts = g.GroupBy(c => c.Remote).OrderByDescending(x => x.Count()).Take(3).Select(x => _rdns.TryGetValue(x.Key, out var h) ? h : x.Key).ToList();
                     int more = g.Select(c => c.Remote).Distinct().Count() - hosts.Count;
                     var sp = new StackPanel { Margin = new Thickness(0, 5, 0, 5) };
-                    sp.Children.Add(new TextBlock { FontSize = 13, Text = g.Key + "  ·  " + LRM + g.Count() + " חיבורים", FontWeight = FontWeights.SemiBold });
+                    sp.Children.Add(new TextBlock { FontSize = 13, Text = g.Key + "  ·  " + g.Count() + " connections", FontWeight = FontWeights.SemiBold });
                     sp.Children.Add(new TextBlock { FontSize = 11, Foreground = (Brush)FindResource("Dim"), TextWrapping = TextWrapping.Wrap, FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left, Text = string.Join(", ", hosts) + (more > 0 ? "  +" + more : "") });
                     NetAppList.Children.Add(new Border { BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Child = sp });
                 }
-                NetAppsStatus.Text = groups.Count == 0 ? "אין חיבורי TCP פעילים החוצה." : "מציג " + LRM + conns.Count + " חיבורים פעילים ב-" + LRM + groups.Count + " תוכנות. מתעדכן כל 5 שניות.";
+                NetAppsStatus.Text = groups.Count == 0 ? "No active outbound TCP connections." : "Showing " + conns.Count + " active connections in " + groups.Count + " apps. Refreshes every 5 seconds.";
             }
-            catch (Exception ex) { NetAppsStatus.Text = "לא הצלחתי לקרוא חיבורים: " + ex.Message; }
+            catch (Exception ex) { NetAppsStatus.Text = "Could not read connections: " + ex.Message; }
         }
 
         async Task ResolveHosts(List<string> ips)

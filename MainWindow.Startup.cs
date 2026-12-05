@@ -16,7 +16,7 @@ namespace PCCenter
             var items = StartupManager.List();
             StartupList.ItemsSource = items;
             int bad = items.Count(i => i.Missing);
-            StartupCount.Text = "‎" + items.Count + " תוכנות מופעלות עם ווינדוס" + (bad > 0 ? " · ‎" + bad + " עם קובץ חסר" : "");
+            StartupCount.Text = items.Count + " apps start with Windows" + (bad > 0 ? " · " + bad + " with a missing file" : "");
         }
 
         static string StartupCmd(string op, StartupItem it, bool enabled)
@@ -37,18 +37,18 @@ namespace PCCenter
                 {
                     if (!Elevation.Has(Elevation.CapStartup)) throw new UnauthorizedAccessException();
                     var r = (await Elevation.Send(StartupCmd("toggle", it, want))).Split('|');
-                    if (r[0] != "OK") throw new Exception(r.Length > 1 ? r[1] : "נכשל");
+                    if (r[0] != "OK") throw new Exception(r.Length > 1 ? r[1] : "Failed");
                 }
                 else StartupManager.SetEnabled(it, want);
                 it.Enabled = want;
-                StartupStatus.Text = (want ? "הופעל: " : "כובה: ") + it.Name + " (ייכנס לתוקף בהפעלה הבאה של ווינדוס).";
+                StartupStatus.Text = (want ? "Enabled: " : "Disabled: ") + it.Name + " (takes effect at the next Windows startup).";
             }
             catch (Exception ex)
             {
                 cb.IsChecked = !want;
                 StartupStatus.Text = it.NeedsAdmin
-                    ? "שינוי של פריט מערכת דורש הרשאות מנהל. הרחב הרשאות בלשונית 'מתקדם' (יכולת ניהול הפעלה)."
-                    : "לא הצלחתי לשנות: " + ex.Message;
+                    ? "Changing a system item requires administrator rights. Elevate permissions in the 'Advanced' tab (startup management capability)."
+                    : "Could not change: " + ex.Message;
             }
         }
 
@@ -56,9 +56,9 @@ namespace PCCenter
         {
             var it = ((Button)sender).Tag as StartupItem;
             if (it == null) return;
-            string msg = "למחוק את \"" + it.Name + "\" מההפעלה עם ווינדוס?\n\n" + it.Command +
-                         "\n\nהתוכנה עצמה לא תימחק, רק ההפעלה האוטומטית שלה. נשמר גיבוי כדי שאפשר יהיה לשחזר.";
-            if (MessageBox.Show(this, msg, "מחיקה מהפעלה", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            string msg = "Remove \"" + it.Name + "\" from Windows startup?\n\n" + it.Command +
+                         "\n\nThe app itself will not be deleted, only its automatic startup. A backup is saved so it can be restored.";
+            if (MessageBox.Show(this, msg, "Remove from startup", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             try
             {
                 string backup;
@@ -66,18 +66,18 @@ namespace PCCenter
                 {
                     if (!Elevation.Has(Elevation.CapStartup)) throw new UnauthorizedAccessException();
                     var r = (await Elevation.Send(StartupCmd("delete", it, false))).Split('|');
-                    if (r[0] != "OK") throw new Exception(r.Length > 1 ? r[1] : "נכשל");
+                    if (r[0] != "OK") throw new Exception(r.Length > 1 ? r[1] : "Failed");
                     backup = r.Length > 1 ? r[1] : "";
                 }
                 else backup = StartupManager.Delete(it);
                 RefreshStartup();
-                StartupStatus.Text = "נמחק: " + it.Name + ". גיבוי: " + backup;
+                StartupStatus.Text = "Removed: " + it.Name + ". Backup: " + backup;
             }
             catch (Exception ex)
             {
                 StartupStatus.Text = it.NeedsAdmin
-                    ? "מחיקה של פריט מערכת דורשת הרשאות מנהל. הרחב הרשאות בלשונית 'מתקדם'."
-                    : "לא הצלחתי למחוק: " + ex.Message;
+                    ? "Removing a system item requires administrator rights. Elevate permissions in the 'Advanced' tab."
+                    : "Could not remove: " + ex.Message;
             }
         }
 
@@ -89,14 +89,14 @@ namespace PCCenter
             {
                 string p = it.IsFolder ? it.FilePath : it.Target;
                 if (File.Exists(p)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + p + "\"");
-                else StartupStatus.Text = "הקובץ לא נמצא: " + p;
+                else StartupStatus.Text = "File not found: " + p;
             }
             catch (Exception ex) { StartupStatus.Text = ex.Message; }
         }
 
         void OnStartupBrowse(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog { Title = "בחר תוכנה להפעלה עם ווינדוס", Filter = "תוכניות (exe, bat, cmd, lnk)|*.exe;*.bat;*.cmd;*.lnk|הכל|*.*" };
+            var dlg = new OpenFileDialog { Title = "Pick an app to start with Windows", Filter = "Programs (exe, bat, cmd, lnk)|*.exe;*.bat;*.cmd;*.lnk|All files|*.*" };
             if (dlg.ShowDialog(this) == true) AddStartup(dlg.FileName);
         }
 
@@ -113,14 +113,14 @@ namespace PCCenter
 
         void AddStartup(string path)
         {
-            if (MessageBox.Show(this, "להוסיף להפעלה עם ווינדוס (למשתמש הנוכחי בלבד)?\n\n" + path, "הוספה להפעלה", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "Add to Windows startup (current user only)?\n\n" + path, "Add to startup", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             try
             {
                 string n = StartupManager.Add(path);
                 RefreshStartup();
-                StartupStatus.Text = "נוסף: " + n + ". אפשר לכבות או למחוק אותו ברשימה.";
+                StartupStatus.Text = "Added: " + n + ". You can disable or remove it in the list.";
             }
-            catch (Exception ex) { StartupStatus.Text = "לא נוסף: " + ex.Message; }
+            catch (Exception ex) { StartupStatus.Text = "Not added: " + ex.Message; }
         }
     }
 }

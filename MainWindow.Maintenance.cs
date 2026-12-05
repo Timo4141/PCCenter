@@ -56,7 +56,7 @@ namespace PCCenter
             WeeklyReminder.IsChecked = _adv.WeeklyReminder;
             WeeklyUpdate.IsChecked = _adv.WeeklyUpdateCheck;
             _loadingAdv = false;
-            UpdateVersionText.Text = "גרסה נוכחית: ‎" + CurrentVersion().ToString(3);
+            UpdateVersionText.Text = "Current version: " + CurrentVersion().ToString(3);
 
             var t = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
             t.Tick += (s, e) => PeriodicChecks();
@@ -82,7 +82,7 @@ namespace PCCenter
             if (_adv.WeeklyReminder && DateTime.Now - _adv.LastReminder > TimeSpan.FromDays(7))
             {
                 _adv.LastReminder = DateTime.Now; SaveAdv();
-                App.NotifyHook?.Invoke("PC Center", "תזכורת תחזוקה שבועית: כדאי לסרוק ניקיון, לבדוק הפעלה ולייצא לוגים.");
+                App.NotifyHook?.Invoke("PC Center", "Weekly maintenance reminder: consider running a cleanup scan, checking startup items and exporting logs.");
             }
             if (_adv.WeeklyUpdateCheck && DateTime.Now - _adv.LastUpdateCheck > TimeSpan.FromDays(7))
                 OnCheckUpdate(null, null);
@@ -92,8 +92,8 @@ namespace PCCenter
 
         async void OnCheckUpdate(object sender, RoutedEventArgs e)
         {
-            if (Policy.DisableUpdateCheck) { UpdateStatus.Text = Policy.LockedText + ": בדיקת עדכונים חסומה."; return; }
-            UpdateStatus.Text = "בודק...";
+            if (Policy.DisableUpdateCheck) { UpdateStatus.Text = Policy.LockedText + ": update check is blocked."; return; }
+            UpdateStatus.Text = "Checking...";
             BtnOpenRelease.Visibility = Visibility.Collapsed;
             try
             {
@@ -103,26 +103,26 @@ namespace PCCenter
                     var resp = await http.GetAsync("https://api.github.com/repos/" + UpdateRepo + "/releases/latest");
                     _adv.LastUpdateCheck = DateTime.Now; SaveAdv();
                     if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
-                    { UpdateStatus.Text = "לא נמצאה מהדורה ציבורית. המאגר עדיין פרטי או שאין מהדורות, ולכן בדיקת עדכונים תעבוד רק אחרי שיפורסם."; return; }
+                    { UpdateStatus.Text = "No public release found. The repository is still private or has no releases, so update checks will only work once one is published."; return; }
                     resp.EnsureSuccessStatusCode();
                     using (var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()))
                     {
                         string tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
                         _releaseUrl = doc.RootElement.GetProperty("html_url").GetString();
                         Version v;
-                        if (!Version.TryParse(tag.TrimStart('v', 'V'), out v)) { UpdateStatus.Text = "המהדורה האחרונה: " + tag; return; }
+                        if (!Version.TryParse(tag.TrimStart('v', 'V'), out v)) { UpdateStatus.Text = "Latest release: " + tag; return; }
                         if (v > CurrentVersion())
                         {
-                            UpdateStatus.Text = "יש גרסה חדשה: ‎" + v.ToString(3) + ". ההתקנה מחליפה רק את התוכנה (לא נדרש אתחול מחשב).";
+                            UpdateStatus.Text = "New version available: " + v.ToString(3) + ". Installing replaces only the app (no PC restart needed).";
                             BtnOpenRelease.Visibility = Visibility.Visible;
                             ReadReleaseAssets(doc.RootElement, v);
-                            if (sender == null) App.NotifyHook?.Invoke("PC Center", "יש גרסה חדשה: " + v.ToString(3));
+                            if (sender == null) App.NotifyHook?.Invoke("PC Center", "New version available: " + v.ToString(3));
                         }
-                        else UpdateStatus.Text = "אתה מעודכן (‎" + CurrentVersion().ToString(3) + ").";
+                        else UpdateStatus.Text = "You are up to date (" + CurrentVersion().ToString(3) + ").";
                     }
                 }
             }
-            catch (Exception ex) { UpdateStatus.Text = "הבדיקה נכשלה (אין אינטרנט?): " + ex.Message; }
+            catch (Exception ex) { UpdateStatus.Text = "Check failed (no internet?): " + ex.Message; }
         }
 
         void OnOpenRelease(object sender, RoutedEventArgs e)
@@ -135,7 +135,7 @@ namespace PCCenter
 
         void OnBackupExport(object sender, RoutedEventArgs e)
         {
-            var dlg = new SaveFileDialog { Title = "ייצוא הגדרות", Filter = "ZIP|*.zip", FileName = "PCCenter-settings-" + DateTime.Now.ToString("yyyyMMdd") + ".zip" };
+            var dlg = new SaveFileDialog { Title = "Export settings", Filter = "ZIP|*.zip", FileName = "PCCenter-settings-" + DateTime.Now.ToString("yyyyMMdd") + ".zip" };
             if (dlg.ShowDialog(this) != true) return;
             try
             {
@@ -147,16 +147,16 @@ namespace PCCenter
                         string src = Path.Combine(DataDir, f);
                         if (File.Exists(src)) { z.CreateEntryFromFile(src, f); n++; }
                     }
-                BackupStatus.Text = "יוצאו ‎" + n + " קבצי הגדרות. הטוקנים והסיסמאות לא נכללים ולא יוצאים.";
+                BackupStatus.Text = "Exported " + n + " settings files. Tokens and passwords are not included.";
             }
-            catch (Exception ex) { BackupStatus.Text = "הייצוא נכשל: " + ex.Message; }
+            catch (Exception ex) { BackupStatus.Text = "Export failed: " + ex.Message; }
         }
 
         void OnBackupImport(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog { Title = "ייבוא הגדרות", Filter = "ZIP|*.zip" };
+            var dlg = new OpenFileDialog { Title = "Import settings", Filter = "ZIP|*.zip" };
             if (dlg.ShowDialog(this) != true) return;
-            if (MessageBox.Show(this, "לייבא הגדרות מהקובץ?\nההגדרות הנוכחיות (ניטור רשת, חיבורים שמורים) יוחלפו. התוכנה צריכה אחר כך להיפתח מחדש.", "ייבוא הגדרות", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "Import settings from the file?\nCurrent settings (network monitor, saved connections) will be replaced. The app must be reopened afterwards.", "Import settings", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             try
             {
                 int n = 0;
@@ -173,9 +173,9 @@ namespace PCCenter
                     if (a != null && (a.ApiOn || a.ApiActions)) { a.ApiOn = false; a.ApiActions = false; File.WriteAllText(AdvFile, JsonSerializer.Serialize(a)); }
                 }
                 catch { }
-                BackupStatus.Text = n == 0 ? "בקובץ לא נמצאו הגדרות מתאימות." : "יובאו ‎" + n + " קבצים. פתח את התוכנה מחדש כדי שייכנסו לתוקף.";
+                BackupStatus.Text = n == 0 ? "No matching settings found in the file." : "Imported " + n + " files. Reopen the app for them to take effect.";
             }
-            catch (Exception ex) { BackupStatus.Text = "הייבוא נכשל: " + ex.Message; }
+            catch (Exception ex) { BackupStatus.Text = "Import failed: " + ex.Message; }
         }
     }
 }

@@ -18,7 +18,7 @@ namespace PCCenter
         UpdResult _updRes;
         bool _updScanning, _updLoading, _restartPromptOpen;
         DateTime _updStart = DateTime.Now;
-        const string LRM = "‎";
+        const string LRM = "";
 
         void InitUpdates()
         {
@@ -29,7 +29,7 @@ namespace PCCenter
             RestartPrompt.IsChecked = _upd.RestartPromptOn;
             UpdRpFirst.IsChecked = _upd.RestorePointFirst;
             UpdOfferRollback.IsChecked = _upd.OfferRollback;
-            var opts = new (string, int)[] { ("אוטומטי לפי סוג המחשב", 0), ("3 ימים", 3), ("5 ימים", 5), ("7 ימים", 7), ("14 ימים", 14), ("30 ימים", 30) };
+            var opts = new (string, int)[] { ("Automatic by PC type", 0), ("3 days", 3), ("5 days", 5), ("7 days", 7), ("14 days", 14), ("30 days", 30) };
             foreach (var o in opts) RestartDays.Items.Add(new ComboBoxItem { Content = o.Item1, Tag = o.Item2 });
             RestartDays.SelectedIndex = Math.Max(0, Array.FindIndex(opts, o => o.Item2 == _upd.RestartDays));
             _updLoading = false;
@@ -81,7 +81,7 @@ namespace PCCenter
         {
             if (_updScanning) return;
             _updScanning = true; UpdScanBtn.IsEnabled = false;
-            UpdStatus.Text = "סורק עדכוני ווינדוס ותוכנות (עד כדקה)...";
+            UpdStatus.Text = "Scanning Windows and app updates (up to a minute)...";
             try
             {
                 var r = await Task.Run(() => UpdateScan.Run());
@@ -89,35 +89,35 @@ namespace PCCenter
                 _upd.LastScanDay = DateTime.Now.Date; UpdateStore.SaveSettings(_upd);
                 RenderUpdates();
             }
-            catch (Exception ex) { UpdStatus.Text = "הסריקה נכשלה: " + ex.Message; }
+            catch (Exception ex) { UpdStatus.Text = "Scan failed: " + ex.Message; }
             finally { _updScanning = false; UpdScanBtn.IsEnabled = true; }
         }
 
         void RenderUpdates()
         {
             UpdList.Children.Clear();
-            if (_updRes == null) { UpdStatus.Text = "עדיין לא בוצעה סריקה. לחץ 'סרוק עכשיו'."; return; }
+            if (_updRes == null) { UpdStatus.Text = "No scan yet. Click 'Scan now'."; return; }
             var r = _updRes;
             var vis = Vis;
-            string when = r.When.Date == DateTime.Today ? "היום " + r.When.ToString("HH:mm") : r.When.ToString("dd/MM HH:mm");
+            string when = r.When.Date == DateTime.Today ? "Today " + r.When.ToString("HH:mm") : r.When.ToString("dd/MM HH:mm");
             int imp = vis.Count(i => i.Importance == 0);
-            UpdStatus.Text = "סריקה אחרונה: " + LRM + when + " · " + (vis.Count == 0 ? "הכול מעודכן" : "נמצאו " + LRM + vis.Count + " עדכונים" + (imp > 0 ? " (" + LRM + imp + " חשובים)" : ""));
+            UpdStatus.Text = "Last scan: " + when + " · " + (vis.Count == 0 ? "Everything is up to date" : "Found " + vis.Count + " updates" + (imp > 0 ? " (" + imp + " important)" : ""));
             foreach (var err in new[] { r.WinError, r.AppError }.Where(x => !string.IsNullOrEmpty(x)))
                 UpdList.Children.Add(new TextBlock { Text = "⚠ " + err, Foreground = new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C)), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
             if (vis.Count == 0 && string.IsNullOrEmpty(r.WinError) && string.IsNullOrEmpty(r.AppError))
-                UpdList.Children.Add(new TextBlock { Text = "✓ אין עדכונים ממתינים.", Foreground = (Brush)FindResource("Accent"), Margin = new Thickness(0, 4, 0, 4) });
+                UpdList.Children.Add(new TextBlock { Text = "✓ No pending updates.", Foreground = (Brush)FindResource("Accent"), Margin = new Thickness(0, 4, 0, 4) });
             foreach (var it in vis) if (!_updSel.ContainsKey(UKey(it))) _updSel[UKey(it)] = it.Importance <= 1 && it.Kind != "driver";
             foreach (var it in vis.Take(_updShowAll ? int.MaxValue : 8)) UpdList.Children.Add(UpdRow(it));
             if (vis.Count > 8)
             {
-                var b = new Button { Content = _updShowAll ? "הצג פחות" : "הצג את כל " + LRM + vis.Count + " העדכונים", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                var b = new Button { Content = _updShowAll ? "Show fewer" : "Show all " + vis.Count + " updates", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
                 b.Click += (s, e) => { _updShowAll = !_updShowAll; RenderUpdates(); };
                 UpdList.Children.Add(b);
             }
             int hid = r.Items.Count - vis.Count;
             if (hid > 0)
             {
-                var hb = new Button { Content = "החזר " + LRM + hid + " מוסתרים לרשימה", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                var hb = new Button { Content = "Restore " + hid + " hidden to the list", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
                 hb.Click += (s, e) => { foreach (var i in r.Items) _upd.Hidden.Remove(UKey(i)); UpdateStore.SaveSettings(_upd); RenderUpdates(); };
                 UpdList.Children.Add(hb);
             }
@@ -129,8 +129,8 @@ namespace PCCenter
         UIElement UpdRow(UpdItem it)
         {
             Color c = it.Importance == 0 ? Color.FromRgb(0xE5, 0x5B, 0x5B) : it.Importance == 1 ? Color.FromRgb(0xE7, 0xB2, 0x4C) : Color.FromRgb(0x8A, 0x90, 0xA0);
-            string lab = it.Importance == 0 ? "חשוב" : it.Importance == 1 ? "מומלץ" : "אופציונלי";
-            string kind = it.Kind == "app" ? "תוכנה" : it.Kind == "driver" ? "דרייבר" : "ווינדוס";
+            string lab = it.Importance == 0 ? "Important" : it.Importance == 1 ? "Recommended" : "Optional";
+            string kind = it.Kind == "app" ? "App" : it.Kind == "driver" ? "Driver" : "Windows";
             var g = new Grid { Margin = new Thickness(0, 6, 0, 6) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -151,17 +151,17 @@ namespace PCCenter
             var sp = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
             Grid.SetColumn(sp, 2);
             sp.Children.Add(new TextBlock { Text = it.Title + (it.Kind == "app" ? "" : it.Kb != "" && !it.Title.Contains(it.Kb) ? "  (" + it.Kb + ")" : ""), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + LRM + it.Current + " ← " + LRM + it.Available : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
+            sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + it.Current + " ← " + it.Available : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
             sp.Children.Add(new TextBlock { Text = it.Explain, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
             var acts = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             if (it.Kind == "app")
             {
                 string cmd = "winget upgrade --id " + it.Id;
-                var b = new Button { Content = "העתק פקודת עדכון", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0) };
-                b.Click += (s, e) => { try { Clipboard.SetText(cmd); b.Content = "הועתק ✓"; } catch { } };
+                var b = new Button { Content = "Copy update command", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0) };
+                b.Click += (s, e) => { try { Clipboard.SetText(cmd); b.Content = "Copied ✓"; } catch { } };
                 acts.Children.Add(b);
             }
-            var hide = new Button { Content = "הסתר מהרשימה", Padding = new Thickness(10, 3, 10, 3), ToolTip = "העדכון לא יוצג יותר ולא ייכלל בהתקנה. אפשר להחזיר אותו בכפתור שבתחתית הרשימה." };
+            var hide = new Button { Content = "Hide from list", Padding = new Thickness(10, 3, 10, 3), ToolTip = "The update will no longer be shown or included in installation. You can restore it with the button at the bottom of the list." };
             hide.Click += (s, e) => { _upd.Hidden.Add(key); UpdateStore.SaveSettings(_upd); RenderUpdates(); };
             acts.Children.Add(hide);
             sp.Children.Add(acts);
@@ -187,7 +187,7 @@ namespace PCCenter
 
         void OnJumpRestore(object sender, RoutedEventArgs e)
         {
-            OpenTab("מתקדם");
+            OpenTab("Advanced");
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 DependencyObject d = RpCard; while (d != null && !(d is ScrollViewer)) d = VisualTreeHelper.GetParent(d);
@@ -221,7 +221,7 @@ namespace PCCenter
             RestartHead.Foreground = _advice.NeedsRestart ? new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C)) : (Brush)FindResource("Fg");
             RestartWhy.Text = _advice.Why;
             RestartProfile.Text = _advice.Profile;
-            RestartStatus.Text = _upd.SnoozeUntil > DateTime.Now ? "ההצעה הבאה אחרי " + LRM + _upd.SnoozeUntil.ToString("dd/MM HH:mm") + "." : "";
+            RestartStatus.Text = _upd.SnoozeUntil > DateTime.Now ? "Next suggestion after " + _upd.SnoozeUntil.ToString("dd/MM HH:mm") + "." : "";
         }
 
         void MaybePromptRestart()
@@ -237,7 +237,7 @@ namespace PCCenter
         {
             var w = new Window
             {
-                Title = "הפעלה מחדש מומלצת", Width = 460, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                Title = "Restart recommended", Width = 460, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 FlowDirection = FlowDirection.RightToLeft, Background = (Brush)FindResource("Bg"), Foreground = (Brush)FindResource("Fg"), Topmost = true, ResizeMode = ResizeMode.NoResize
             };
             WindowTheme.Apply(w);
@@ -247,10 +247,10 @@ namespace PCCenter
             sp.Children.Add(new TextBlock { Text = _advice.Profile, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 12) });
             var wp = new WrapPanel();
             Button B(string t, Action a) { var b = new Button { Content = t, Padding = new Thickness(12, 6, 12, 6), Margin = new Thickness(0, 0, 8, 6) }; b.Click += (s, e) => { w.Close(); a(); }; wp.Children.Add(b); return b; }
-            B("הפעל מחדש עכשיו", () => OnRestartNow(null, null)).BorderBrush = (Brush)FindResource("Accent");
-            B("דחה שעה", () => Snooze(TimeSpan.FromHours(1)));
-            B("דחה לשעה...", () => OnRestartRemindAt(null, null));
-            B("לא עכשיו", () => Snooze(TimeSpan.FromHours(24)));
+            B("Restart now", () => OnRestartNow(null, null)).BorderBrush = (Brush)FindResource("Accent");
+            B("Snooze 1 hour", () => Snooze(TimeSpan.FromHours(1)));
+            B("Snooze until...", () => OnRestartRemindAt(null, null));
+            B("Not now", () => Snooze(TimeSpan.FromHours(24)));
             sp.Children.Add(wp);
             w.Content = sp;
             w.Closing += (s, e) => { if (_upd.SnoozeUntil <= DateTime.Now) Snooze(TimeSpan.FromHours(1)); };   // closing the window counts as "later"
@@ -259,29 +259,29 @@ namespace PCCenter
 
         void OnRestartNow(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show(this, "להפעיל את המחשב מחדש בעוד 30 שניות?\nשמור את העבודה לפני כן. אפשר לבטל עם 'בטל הפעלה מחדש מתוזמנת'.", "הפעלה מחדש", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            RestartStatus.Text = RunShutdown("/r /t 30 /c \"PC Center: הפעלה מחדש\"") ?? "המחשב יופעל מחדש בעוד 30 שניות.";
+            if (MessageBox.Show(this, "Restart the PC in 30 seconds?\nSave your work first. You can cancel with 'Cancel scheduled restart'.", "Restart", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            RestartStatus.Text = RunShutdown("/r /t 30 /c \"PC Center: restart\"") ?? "The PC will restart in 30 seconds.";
         }
 
         void OnRestartAt(object sender, RoutedEventArgs e)
         {
-            if (!AskTime("הפעלה מחדש מתוזמנת", "באיזו שעה להפעיל מחדש? (HH:mm, אם השעה עברה היום, זה יהיה מחר)", out var at)) return;
+            if (!AskTime("Scheduled restart", "At what time to restart? (HH:mm; if the time has passed today, it will be tomorrow)", out var at)) return;
             int secs = (int)Math.Max(30, (at - DateTime.Now).TotalSeconds);
-            string err = RunShutdown("/r /t " + secs + " /c \"PC Center: הפעלה מחדש מתוזמנת\"");
-            RestartStatus.Text = err ?? "המחשב יופעל מחדש ב-" + LRM + at.ToString("dd/MM HH:mm") + ". ווינדוס תציג התראה לפני כן. אפשר לבטל כאן.";
+            string err = RunShutdown("/r /t " + secs + " /c \"PC Center: scheduled restart\"");
+            RestartStatus.Text = err ?? "The PC will restart at " + at.ToString("dd/MM HH:mm") + ". Windows will show a notice beforehand. You can cancel here.";
         }
 
         void OnRestartCancel(object sender, RoutedEventArgs e)
         {
             string err = RunShutdown("/a");
-            RestartStatus.Text = err != null && err.Contains("1116") ? "אין הפעלה מחדש מתוזמנת." : err ?? "ההפעלה המחדש המתוזמנת בוטלה.";
+            RestartStatus.Text = err != null && err.Contains("1116") ? "No scheduled restart." : err ?? "The scheduled restart was cancelled.";
         }
 
         void OnRestartSnooze1h(object sender, RoutedEventArgs e) { Snooze(TimeSpan.FromHours(1)); }
 
         void OnRestartRemindAt(object sender, RoutedEventArgs e)
         {
-            if (!AskTime("תזכורת להפעלה מחדש", "באיזו שעה להזכיר? (HH:mm, אם השעה עברה היום, זה יהיה מחר)", out var at)) return;
+            if (!AskTime("Restart reminder", "At what time to remind? (HH:mm; if the time has passed today, it will be tomorrow)", out var at)) return;
             Snooze(at - DateTime.Now);
         }
 
@@ -294,7 +294,7 @@ namespace PCCenter
                 {
                     string err = p.StandardError.ReadToEnd() + p.StandardOutput.ReadToEnd();
                     p.WaitForExit(10000);
-                    if (p.ExitCode != 0) return p.ExitCode == 1116 ? "1116" : p.ExitCode == 1190 ? "כבר מתוזמנת הפעלה מחדש. בטל אותה קודם." : "הפעולה נכשלה: " + err.Trim();
+                    if (p.ExitCode != 0) return p.ExitCode == 1116 ? "1116" : p.ExitCode == 1190 ? "A restart is already scheduled. Cancel it first." : "Operation failed: " + err.Trim();
                 }
                 return null;
             }
@@ -316,12 +316,12 @@ namespace PCCenter
             var err = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xE5, 0x5B, 0x5B)), FontSize = 12 };
             sp.Children.Add(tb); sp.Children.Add(err);
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            var ok = new Button { Content = "אישור", Padding = new Thickness(16, 5, 16, 5), Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
-            var cancel = new Button { Content = "ביטול", Padding = new Thickness(16, 5, 16, 5), IsCancel = true };
+            var ok = new Button { Content = "OK", Padding = new Thickness(16, 5, 16, 5), Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
+            var cancel = new Button { Content = "Cancel", Padding = new Thickness(16, 5, 16, 5), IsCancel = true };
             DateTime res = at; bool good = false;
             ok.Click += (s, e) =>
             {
-                if (!TryTime(tb.Text, out var t)) { err.Text = "שעה לא תקינה. כתוב למשל 22:30"; return; }
+                if (!TryTime(tb.Text, out var t)) { err.Text = "Invalid time. For example, write 22:30"; return; }
                 res = DateTime.Today + t; if (res <= DateTime.Now.AddMinutes(1)) res = res.AddDays(1);
                 good = true; w.Close();
             };

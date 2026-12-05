@@ -79,7 +79,7 @@ namespace PCCenter
 
         void ShowGpu(GpuData g)
         {
-            if (g == null) { GpuTitle.Text = "כרטיס מסך: לא זוהה"; return; }
+            if (g == null) { GpuTitle.Text = "Graphics card: not detected"; return; }
             GpuTitle.Text = g.Name;
             if (g.Util >= 0)
             {
@@ -98,12 +98,12 @@ namespace PCCenter
                 OvTempBar.Value = GpuTempBar.Value;
                 OvTempBar.Foreground = tc;
             }
-            GpuFan.Text = g.Fan >= 0 ? "מאוורר " + g.Fan.ToString("0") + "%" : "";
+            GpuFan.Text = g.Fan >= 0 ? "Fan " + g.Fan.ToString("0") + "%" : "";
             if (g.Power >= 0)
             {
                 GpuPower.Text = g.Power.ToString("0") + " W";
                 GpuPowerBar.Value = g.PowerLimit > 0 ? 100 * g.Power / g.PowerLimit : 0;
-                GpuPowerSub.Text = g.PowerLimit > 0 ? "מתוך " + g.PowerLimit.ToString("0") + " W" : "";
+                GpuPowerSub.Text = g.PowerLimit > 0 ? "of " + g.PowerLimit.ToString("0") + " W" : "";
             }
             if (g.MemTotal > 0 && g.MemUsed >= 0)
             {
@@ -132,7 +132,7 @@ namespace PCCenter
                     rows.Add(new DiskRow
                     {
                         Title = d.Name.TrimEnd('\\') + label,
-                        Sub = "\u200E" + free.ToString("0") + " GB פנויים מתוך \u200E" + tot.ToString("0") + " GB",
+                        Sub = free.ToString("0") + " GB free of " + tot.ToString("0") + " GB",
                         Percent = usedPct,
                         Color = new SolidColorBrush(free / tot < 0.1 ? Color.FromRgb(0xE5, 0x5B, 0x5B) : Color.FromRgb(0xB5, 0x8C, 0xF0))
                     });
@@ -276,17 +276,17 @@ namespace PCCenter
         async void OnPing(object sender, RoutedEventArgs e)
         {
             BtnPing.IsEnabled = false;
-            PingNote.Text = "בודק חיבור...";
+            PingNote.Text = "Checking connection...";
             PingList.ItemsSource = null;
             try
             {
                 var rows = new List<PingRow>();
                 string gw = FirstGateway();
-                if (gw != null) rows.Add(await PingHost("הנתב שלך", gw, 5, 20));
+                if (gw != null) rows.Add(await PingHost("Your router", gw, 5, 20));
                 rows.Add(await PingHost("Cloudflare DNS", "1.1.1.1", 30, 80));
                 rows.Add(await PingHost("Google DNS", "8.8.8.8", 30, 80));
                 PingList.ItemsSource = rows;
-                PingNote.Text = "זמן תגובה ואובדן חבילות (4 בדיקות לכל יעד). ירוק = תקין, צהוב = איטי, אדום = בעיה";
+                PingNote.Text = "Response time and packet loss (4 checks per target). Green = OK, yellow = slow, red = problem";
             }
             finally { BtnPing.IsEnabled = true; }
         }
@@ -298,21 +298,21 @@ namespace PCCenter
             SpeedDown.Text = SpeedUp.Text = SpeedLat.Text = "--";
             try
             {
-                SpeedNote.Text = "בודק זמן תגובה...";
+                SpeedNote.Text = "Checking response time...";
                 double lat = await SpeedTest.Latency();
                 SpeedLat.Text = lat.ToString("0");
 
-                SpeedNote.Text = "בודק הורדה (8 שניות)...";
+                SpeedNote.Text = "Testing download (8 seconds)...";
                 double down = await SpeedTest.Download(8, v => Dispatcher.BeginInvoke(new Action(() => SpeedDown.Text = v.ToString("0"))));
                 SpeedDown.Text = down.ToString("0");
 
-                SpeedNote.Text = "בודק העלאה (6 שניות)...";
+                SpeedNote.Text = "Testing upload (6 seconds)...";
                 double up = await SpeedTest.Upload(6, v => Dispatcher.BeginInvoke(new Action(() => SpeedUp.Text = v.ToString("0"))));
                 SpeedUp.Text = up.ToString("0");
 
-                SpeedNote.Text = "הבדיקה הסתיימה ב-" + DateTime.Now.ToString("HH:mm") + " מול שרת Cloudflare";
+                SpeedNote.Text = "Test finished at " + DateTime.Now.ToString("HH:mm") + " against a Cloudflare server";
             }
-            catch (Exception ex) { SpeedNote.Text = "הבדיקה נכשלה: " + ex.Message; }
+            catch (Exception ex) { SpeedNote.Text = "Test failed: " + ex.Message; }
             finally { BtnSpeed.IsEnabled = true; }
         }
 
@@ -337,7 +337,7 @@ namespace PCCenter
                     _physDisksAt = DateTime.UtcNow;
                     var t = await Task.Run(() => ReadPhysicalDisks());
                     if (!string.IsNullOrEmpty(t)) _physDisksText = t;
-                    PhysDisks.Text = string.IsNullOrEmpty(_physDisksText) ? "לא זמין" : _physDisksText;
+                    PhysDisks.Text = string.IsNullOrEmpty(_physDisksText) ? "Not available" : _physDisksText;
                 }
             }
             finally { _hwBusy = false; }

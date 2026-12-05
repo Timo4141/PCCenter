@@ -49,8 +49,8 @@ namespace PCCenter
             if (!_mon.Contains(s)) return;   // removed while pinging
 
             s.AddSample(ms);
-            if (!s.IsDown && s.Fails >= 3) { s.IsDown = true; MonEvent(s, "לא מגיב", true); }
-            else if (s.IsDown && ms >= 0) { s.IsDown = false; MonEvent(s, "חזר לעבוד", false); }
+            if (!s.IsDown && s.Fails >= 3) { s.IsDown = true; MonEvent(s, "Not responding", true); }
+            else if (s.IsDown && ms >= 0) { s.IsDown = false; MonEvent(s, "Back online", false); }
         }
 
         void MonEvent(MonState s, string what, bool bad)
@@ -65,21 +65,21 @@ namespace PCCenter
             App.NotifyHook?.Invoke("PC Center", s.Name + " " + what);
         }
 
-        void UpdateMonCount() { MonCount.Text = "בדיקה כל 5 שניות · ‎" + _mon.Count + " במעקב"; }
+        void UpdateMonCount() { MonCount.Text = "Checked every 5 seconds · " + _mon.Count + " monitored"; }
         void SaveMon() { MonStore.Save(_mon.Select(x => x.Target)); }
 
         void OnMonAdd(object sender, RoutedEventArgs e)
         {
             string host = (MonHost.Text ?? "").Trim();
-            if (host.Length == 0) { MonHint.Text = "הכנס כתובת (IP או שם), למשל 192.168.1.20 או google.com"; return; }
-            if (host.Any(char.IsWhiteSpace) || host.Length > 100) { MonHint.Text = "הכתובת לא תקינה"; return; }
-            if (_mon.Any(x => string.Equals(x.Host, host, StringComparison.OrdinalIgnoreCase))) { MonHint.Text = "הכתובת כבר ברשימה"; return; }
+            if (host.Length == 0) { MonHint.Text = "Enter an address (IP or name), for example 192.168.1.20 or google.com"; return; }
+            if (host.Any(char.IsWhiteSpace) || host.Length > 100) { MonHint.Text = "Invalid address"; return; }
+            if (_mon.Any(x => string.Equals(x.Host, host, StringComparison.OrdinalIgnoreCase))) { MonHint.Text = "The address is already in the list"; return; }
             string name = (MonName.Text ?? "").Trim();
             if (name.Length == 0) name = host;
             var st = new MonState(new MonTarget { Name = name, Host = host, Alert = true });
             _mon.Add(st);
             MonName.Text = MonHost.Text = "";
-            MonHint.Text = "נוסף: " + name + ". התראה על ניתוק פעילה (אפשר לכבות בעמודה 'התראה').";
+            MonHint.Text = "Added: " + name + ". Disconnect alert is on (can be turned off in the 'Alert' column).";
             UpdateMonCount(); SaveMon();
             _ = PingOne(st);
         }
@@ -88,7 +88,7 @@ namespace PCCenter
         {
             if (((Button)sender).Tag is MonState st)
             {
-                if (MessageBox.Show(this, "להסיר את '" + st.Name + "' מהמעקב?", "PC Center", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show(this, "Remove '" + st.Name + "' from monitoring?", "PC Center", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 _mon.Remove(st);
                 UpdateMonCount(); SaveMon();
             }

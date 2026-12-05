@@ -64,20 +64,20 @@ namespace PCCenter
 
         void UpdateApiUi()
         {
-            if (_apiErr != null) ApiStatus.Text = "לא הצלחתי להפעיל: " + _apiErr;
+            if (_apiErr != null) ApiStatus.Text = "Could not start: " + _apiErr;
             else if (_api.Running)
-                ApiStatus.Text = "פעיל ב-‎" + _api.Url + "  ·  בקשות: " + _api.Requests
-                    + (_api.Requests > 0 ? "  ·  אחרונה: " + _api.LastRequest.ToString("HH:mm:ss") + " " + _api.LastPath : "")
-                    + (_adv.ApiActions ? "  ·  פעולות מופעלות" : "  ·  קריאה בלבד");
-            else ApiStatus.Text = "כבוי";
+                ApiStatus.Text = "Running at " + _api.Url + "  ·  Requests: " + _api.Requests
+                    + (_api.Requests > 0 ? "  ·  Last: " + _api.LastRequest.ToString("HH:mm:ss") + " " + _api.LastPath : "")
+                    + (_adv.ApiActions ? "  ·  actions enabled" : "  ·  read-only");
+            else ApiStatus.Text = "Off";
             ApiTokenText.Text = ApiShowToken.IsChecked == true ? _apiToken : new string('•', 24);
             ApiActions.IsEnabled = _adv.ApiOn && !Policy.ApiReadOnly;
             ApiOn.IsEnabled = !Policy.DisableApi;
             bool apiLive = _adv.ApiOn && !Policy.DisableApi;   // token controls only while the API is on
             if (!apiLive && ApiShowToken.IsChecked == true) ApiShowToken.IsChecked = false;
             ApiShowToken.IsEnabled = ApiBtnCopy.IsEnabled = ApiBtnClients.IsEnabled = ApiBtnNew.IsEnabled = ApiBtnOwn.IsEnabled = ApiBtnHelp.IsEnabled = apiLive;
-            if (Policy.DisableApi) ApiStatus.Text = "כבוי. " + Policy.LockedText + ".";
-            else if (Policy.ApiReadOnly && _api.Running) ApiStatus.Text += "  ·  " + Policy.LockedText + " (קריאה בלבד)";
+            if (Policy.DisableApi) ApiStatus.Text = "Off. " + Policy.LockedText + ".";
+            else if (Policy.ApiReadOnly && _api.Running) ApiStatus.Text += "  ·  " + Policy.LockedText + " (read-only)";
             if (ApiShowToken.IsChecked == true && (DateTime.Now - _tokenShownAt).TotalSeconds > 60) { ApiShowToken.IsChecked = false; ApiTokenText.Text = new string((char)8226, 24); }
         }
 
@@ -87,10 +87,10 @@ namespace PCCenter
             if (ApiOn.IsChecked == true)
             {
                 var r = MessageBox.Show(this,
-                    "ה-API מאפשר לתוכנה או לכלי AI שרצים במחשב הזה לקרוא מידע על המחשב: עומס, חומרה, רשימת הפעלה, שמות תהליכים, סיכום יומני ווינדוס ויעדי הניטור.\n\n" +
-                    "הוא מאזין רק בכתובת 127.0.0.1 (לא נגיש מהרשת), וכל בקשה דורשת טוקן סודי. מי שמחזיק בטוקן יכול לקרוא את המידע הזה, לכן אל תשתף אותו ואל תדביק אותו בצ׳אט שלא סומכים עליו.\n\n" +
-                    "לא נחשפים: סיסמאות, טוקנים, תוכן קבצים, שורות פקודה.\n\nלהפעיל?",
-                    "הפעלת API מקומי", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                    "The API lets software or AI tools running on this computer read information about it: load, hardware, startup list, process names, a summary of Windows logs, and monitoring targets.\n\n" +
+                    "It listens only on 127.0.0.1 (not reachable from the network), and every request requires a secret token. Anyone holding the token can read this information, so do not share it or paste it into a chat you do not trust.\n\n" +
+                    "Not exposed: passwords, tokens, file contents, command lines.\n\nEnable?",
+                    "Enable local API", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
                 if (r != MessageBoxResult.Yes) { _loadingAdv = true; ApiOn.IsChecked = false; _loadingAdv = false; return; }
             }
             _adv.ApiOn = ApiOn.IsChecked == true;
@@ -105,9 +105,9 @@ namespace PCCenter
             if (ApiActions.IsChecked == true)
             {
                 var r = MessageBox.Show(this,
-                    "פעולות מאפשרות למי שמחזיק בטוקן גם לשנות דברים קטנים: לפתוח לשונית בתוכנה ולהציג או להסתיר את הווידג׳ט.\n\n" +
-                    "אין פעולות של מחיקה, ניקוי, הרשאות מנהל, נקודות שחזור או שינוי הפעלה.\n\nלאפשר פעולות?",
-                    "אישור פעולות ב-API", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                    "Actions let whoever holds the token also change small things: open a tab in the app and show or hide the widget.\n\n" +
+                    "There are no actions for deleting, cleaning, administrator rights, restore points or changing startup.\n\nAllow actions?",
+                    "Approve API actions", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
                 if (r != MessageBoxResult.Yes) { _loadingAdv = true; ApiActions.IsChecked = false; _loadingAdv = false; return; }
             }
             _adv.ApiActions = ApiActions.IsChecked == true;
@@ -127,7 +127,7 @@ namespace PCCenter
                 if (p.ExitCode == 0) { _verifiedAt = DateTime.Now; return true; }
             }
             catch { }
-            ApiStatus.Text = "האימות בוטל. הטוקן לא הוצג.";
+            ApiStatus.Text = "Verification cancelled. The token was not shown.";
             return false;
         }
 
@@ -137,11 +137,11 @@ namespace PCCenter
             UpdateApiUi();
         }
 
-        void OnApiCopyToken(object sender, RoutedEventArgs e) { if (!VerifyOwner()) return; try { Clipboard.SetText(_apiToken); ApiStatus.Text = "הטוקן הועתק ללוח. אל תשתף אותו."; } catch { } }
+        void OnApiCopyToken(object sender, RoutedEventArgs e) { if (!VerifyOwner()) return; try { Clipboard.SetText(_apiToken); ApiStatus.Text = "The token was copied to the clipboard. Do not share it."; } catch { } }
 
         void OnApiNewToken(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show(this, "ליצור טוקן חדש? הטוקן הישן יפסיק לעבוד מיד, וכלי AI שהגדרת יצטרכו את החדש.", "טוקן חדש", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "Create a new token? The old token will stop working immediately, and any AI tools you set up will need the new one.", "New token", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             _apiToken = NewToken(); SaveApiToken(_apiToken); _api.SetToken(_apiToken); UpdateApiUi();
         }
 
@@ -150,39 +150,39 @@ namespace PCCenter
             List<ApiServer.ClientInfo> list;
             lock (_api.Clients) list = _api.Clients.Values.OrderByDescending(x => x.Last).ToList();
             var sb = new StringBuilder();
-            if (!_api.Running) sb.AppendLine("ה-API כבוי כרגע.\n");
-            if (list.Count == 0) sb.AppendLine("אף תוכנה עוד לא פנתה ל-API עם הטוקן מאז שהתוכנה הופעלה.");
+            if (!_api.Running) sb.AppendLine("The API is currently off.\n");
+            if (list.Count == 0) sb.AppendLine("No program has called the API with the token since the app started.");
             foreach (var c in list)
             {
                 bool live = (DateTime.Now - c.Last).TotalMinutes < 10;
-                sb.AppendLine((live ? "● פעיל  " : "○ לא פעיל  ") + c.Name + (c.Pid > 0 ? "  (PID " + c.Pid + ")" : ""));
+                sb.AppendLine((live ? "● Active  " : "○ Inactive  ") + c.Name + (c.Pid > 0 ? "  (PID " + c.Pid + ")" : ""));
                 if (!string.IsNullOrEmpty(c.Path)) sb.AppendLine("   " + c.Path);
-                sb.AppendLine("   בקשות: " + c.Count + "  ·  ראשונה: " + c.First.ToString("HH:mm:ss") + "  ·  אחרונה: " + c.Last.ToString("HH:mm:ss") + "  " + c.LastRequest);
+                sb.AppendLine("   Requests: " + c.Count + "  ·  First: " + c.First.ToString("HH:mm:ss") + "  ·  Last: " + c.Last.ToString("HH:mm:ss") + "  " + c.LastRequest);
                 sb.AppendLine();
             }
-            sb.AppendLine("תוכנה פעילה = פנתה ב-10 הדקות האחרונות. אם מופיעה תוכנה שאינך מכיר, צור טוקן חדש. הרשימה מתאפסת כשסוגרים את PC Center.");
-            MessageBox.Show(this, sb.ToString(), "תוכנות שמשתמשות בטוקן", MessageBoxButton.OK, MessageBoxImage.Information);
+            sb.AppendLine("Active = called within the last 10 minutes. If you see a program you do not recognize, create a new token. The list resets when PC Center is closed.");
+            MessageBox.Show(this, sb.ToString(), "Programs using the token", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         void OnApiSetToken(object sender, RoutedEventArgs e)
         {
             var box = new System.Windows.Controls.PasswordBox { Margin = new Thickness(0, 6, 0, 0), FlowDirection = FlowDirection.LeftToRight };
-            var msg = new System.Windows.Controls.TextBlock { TextWrapping = TextWrapping.Wrap, Text = "הדבק או הקלד טוקן משלך (לפחות 24 תווים: אותיות, ספרות, - _ . בלבד). הטוקן הישן יפסיק לעבוד מיד. עדיף טוקן אקראי וארוך." };
+            var msg = new System.Windows.Controls.TextBlock { TextWrapping = TextWrapping.Wrap, Text = "Paste or type your own token (at least 24 characters: letters, digits, - _ . only). The old token will stop working immediately. A long random token is best." };
             var err = new System.Windows.Controls.TextBlock { Foreground = System.Windows.Media.Brushes.OrangeRed, Margin = new Thickness(0, 6, 0, 0) };
-            var ok = new System.Windows.Controls.Button { Content = "שמור", Padding = new Thickness(18, 6, 18, 6), Margin = new Thickness(0, 10, 8, 0), IsDefault = true };
-            var cancel = new System.Windows.Controls.Button { Content = "בטל", Padding = new Thickness(18, 6, 18, 6), Margin = new Thickness(0, 10, 0, 0), IsCancel = true };
+            var ok = new System.Windows.Controls.Button { Content = "Save", Padding = new Thickness(18, 6, 18, 6), Margin = new Thickness(0, 10, 8, 0), IsDefault = true };
+            var cancel = new System.Windows.Controls.Button { Content = "Cancel", Padding = new Thickness(18, 6, 18, 6), Margin = new Thickness(0, 10, 0, 0), IsCancel = true };
             var row = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
             row.Children.Add(ok); row.Children.Add(cancel);
             var sp = new System.Windows.Controls.StackPanel { Margin = new Thickness(16) };
             sp.Children.Add(msg); sp.Children.Add(box); sp.Children.Add(err); sp.Children.Add(row);
-            var w = new Window { Title = "טוקן משלי", Width = 440, SizeToContent = SizeToContent.Height, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, FlowDirection = FlowDirection.RightToLeft, Content = sp, Background = (System.Windows.Media.Brush)FindResource("Bg"), Foreground = (System.Windows.Media.Brush)FindResource("Fg") };
+            var w = new Window { Title = "My own token", Width = 440, SizeToContent = SizeToContent.Height, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Content = sp, Background = (System.Windows.Media.Brush)FindResource("Bg"), Foreground = (System.Windows.Media.Brush)FindResource("Fg") };
             ok.Click += (s2, e2) =>
             {
                 string t = box.Password.Trim();
-                if (t.Length < 24 || !System.Text.RegularExpressions.Regex.IsMatch(t, "^[A-Za-z0-9_.\\-]+$")) { err.Text = "הטוקן קצר מדי או מכיל תווים לא מותרים."; return; }
+                if (t.Length < 24 || !System.Text.RegularExpressions.Regex.IsMatch(t, "^[A-Za-z0-9_.\\-]+$")) { err.Text = "The token is too short or contains disallowed characters."; return; }
                 _apiToken = t; SaveApiToken(t); _api.SetToken(t); w.DialogResult = true;
             };
-            if (w.ShowDialog() == true) { UpdateApiUi(); ApiStatus.Text = "הטוקן הוחלף. הטוקן הקודם כבר לא תקף."; }
+            if (w.ShowDialog() == true) { UpdateApiUi(); ApiStatus.Text = "The token was replaced. The previous token is no longer valid."; }
         }
 
         void OnApiCopyHelp(object sender, RoutedEventArgs e)
@@ -193,7 +193,7 @@ namespace PCCenter
             sb.AppendLine("Auth header: Authorization: Bearer <TOKEN>   (token was NOT copied here; copy it with the token button)");
             sb.AppendLine("Start with: GET /v1/capabilities   and   GET /v1/openapi.json");
             sb.AppendLine("Example: curl -H \"Authorization: Bearer <TOKEN>\" http://127.0.0.1:" + ApiPort + "/v1/status");
-            try { Clipboard.SetText(sb.ToString()); ApiStatus.Text = "הוראות החיבור הועתקו (בלי הטוקן)."; } catch { }
+            try { Clipboard.SetText(sb.ToString()); ApiStatus.Text = "Connection instructions were copied (without the token)."; } catch { }
         }
 
         // ---------------- request handling (runs on a thread-pool thread) ----------------
@@ -336,7 +336,7 @@ namespace PCCenter
             var src = SensorList.ItemsSource as System.Windows.Data.ListCollectionView;
             var rows = src?.SourceCollection as IEnumerable<SensorRow>;
             if (rows == null) return new { available = false, note = "Sensors need the elevated helper (Advanced tab, sensors capability)", sensors = new object[0] };
-            return new { available = true, sensors = rows.Select(r => new { group = r.Group, name = r.Name, value = r.Value.Replace("‎", "") }).ToList() };
+            return new { available = true, sensors = rows.Select(r => new { group = r.Group, name = r.Name, value = r.Value.Replace("\u200E", "") }).ToList() };
         }
 
         object History(int hours)
@@ -363,7 +363,7 @@ namespace PCCenter
         void ApplyPolicyLocks()
         {
             if (!Policy.Any) return;
-            if (Policy.DisableSettingsExport) { BtnExport.IsEnabled = false; BtnImport.IsEnabled = false; BackupStatus.Text = Policy.LockedText + ": ייצוא וייבוא הגדרות חסומים."; }
+            if (Policy.DisableSettingsExport) { BtnExport.IsEnabled = false; BtnImport.IsEnabled = false; BackupStatus.Text = Policy.LockedText + ": exporting and importing settings is blocked."; }
             if (Policy.DisableWidget) { _loadingAdv = true; WidgetOn.IsChecked = false; WidgetOn.IsEnabled = false; _loadingAdv = false; CloseWidget(); WidgetOn.ToolTip = Policy.LockedText; }
             if (Policy.DisableElevation) { BtnElev.IsEnabled = false; BtnSuper.IsEnabled = false; BtnElev.ToolTip = BtnSuper.ToolTip = Policy.LockedText; }
             if (Policy.DisableUpdateCheck) { WeeklyUpdate.IsEnabled = false; }

@@ -18,7 +18,7 @@ namespace PCCenter
         public bool Hklm { get; set; }
         public int View { get; set; } = 64;
         public bool Selected { get; set; }
-        public string Where { get { return Hklm ? "HKLM (משותף לכל המשתמשים)" : "HKCU (המשתמש שלך)"; } }
+        public string Where { get { return Hklm ? "HKLM (shared by all users)" : "HKCU (your user)"; } }
     }
 
     /// <summary>Registry cleanup: orphaned uninstall entries and broken App Paths. Backup (.reg) first, then a restore point, then delete.</summary>
@@ -31,11 +31,11 @@ namespace PCCenter
 
         async void OnRegScan(object sender, RoutedEventArgs e)
         {
-            BtnRegScan.IsEnabled = false; RegStatus.Text = "סורק...";
+            BtnRegScan.IsEnabled = false; RegStatus.Text = "Scanning...";
             _regRows = await Task.Run(() => ScanRegistry());
             RegList.ItemsSource = _regRows;
-            RegStatus.Text = _regRows.Count == 0 ? "לא נמצאו פריטים יתומים." :
-                "נמצאו ‎" + _regRows.Count + " פריטים. פריטים של המשתמש שלך מסומנים מראש, ופריטים משותפים (HKLM) צריך לסמן בעצמך.";
+            RegStatus.Text = _regRows.Count == 0 ? "No orphaned items found." :
+                "Found " + _regRows.Count + " items. Items of your user are pre-selected; shared items (HKLM) you must select yourself.";
             BtnRegScan.IsEnabled = true;
         }
 
@@ -70,7 +70,7 @@ namespace PCCenter
                                     if (StartupManager.IsMissing(exe))
                                     {
                                         bool hk = u.Item1 == RegistryHive.LocalMachine;
-                                        rows.Add(new RegRow { Kind = "תוכנה שהוסרה", Key = RegUninstall + "\\" + sn, Detail = name + " - " + exe, Hklm = hk, View = u.Item3, Selected = !hk });
+                                        rows.Add(new RegRow { Kind = "Uninstalled app", Key = RegUninstall + "\\" + sn, Detail = name + " - " + exe, Hklm = hk, View = u.Item3, Selected = !hk });
                                     }
                                 }
                             }
@@ -95,7 +95,7 @@ namespace PCCenter
                                     if (string.IsNullOrEmpty(p)) continue;
                                     string exe = StartupManager.ExtractExe(p);
                                     if (StartupManager.IsMissing(exe))
-                                        rows.Add(new RegRow { Kind = "נתיב יישום", Key = RegAppPaths + "\\" + sn, Detail = exe, Hklm = true, View = 64, Selected = false });
+                                        rows.Add(new RegRow { Kind = "App path", Key = RegAppPaths + "\\" + sn, Detail = exe, Hklm = true, View = 64, Selected = false });
                                 }
                             }
                             catch { }
@@ -113,37 +113,37 @@ namespace PCCenter
         void OnRegRestore(object sender, RoutedEventArgs e)
         {
             Directory.CreateDirectory(RegBackupRoot);
-            var dlg = new Microsoft.Win32.OpenFileDialog { Title = "בחר קובץ גיבוי לשחזור", Filter = "Registry (*.reg)|*.reg", InitialDirectory = RegBackupRoot };
+            var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Choose a backup file to restore", Filter = "Registry (*.reg)|*.reg", InitialDirectory = RegBackupRoot };
             if (dlg.ShowDialog(this) != true) return;
-            if (MessageBox.Show(this, "לשחזר את המפתח מהקובץ?\n" + dlg.FileName + "\n\nיופיע חלון אישור של ווינדוס (UAC).", "שחזור רישום", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "Restore the key from the file?\n" + dlg.FileName + "\n\nA Windows confirmation prompt (UAC) will appear.", "Restore registry", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             try
             {
                 var p = Process.Start(new ProcessStartInfo("reg.exe", "import \"" + dlg.FileName + "\"") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
                 p.WaitForExit(30000);
-                RegStatus.Text = p.ExitCode == 0 ? "המפתח שוחזר מהגיבוי." : "השחזור נכשל (קוד " + p.ExitCode + ").";
+                RegStatus.Text = p.ExitCode == 0 ? "The key was restored from the backup." : "Restore failed (code " + p.ExitCode + ").";
             }
-            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { RegStatus.Text = "בוטל: לא אושר בחלון ההרשאות."; }
-            catch (Exception ex) { RegStatus.Text = "השחזור נכשל: " + ex.Message; }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { RegStatus.Text = "Cancelled: not approved in the permission prompt."; }
+            catch (Exception ex) { RegStatus.Text = "Restore failed: " + ex.Message; }
         }
 
         async void OnRegDelete(object sender, RoutedEventArgs e)
         {
             var sel = _regRows.Where(r => r.Selected).ToList();
-            if (sel.Count == 0) { RegStatus.Text = "לא סומן אף פריט."; return; }
+            if (sel.Count == 0) { RegStatus.Text = "No item selected."; return; }
             int hk = sel.Count(r => r.Hklm);
-            string msg = "למחוק " + LRM + sel.Count + " פריטי רישום?\n\n1. כל מפתח יגובה לקובץ .reg בתיקיית הגיבויים\n" +
-                         (hk > 0 ? "2. תיווצר נקודת שחזור (אם אפשר)\n3. יופיע חלון UAC אחד (" + LRM + hk + " פריטים משותפים)\n" : "") +
-                         "\nרק אחרי שכל הגיבויים הצליחו, המחיקה תתבצע.";
-            if (MessageBox.Show(this, msg, "ניקוי רישום", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            string msg = "Delete " + sel.Count + " registry items?\n\n1. Each key will be backed up to a .reg file in the backups folder\n" +
+                         (hk > 0 ? "2. A restore point will be created (if possible)\n3. One UAC prompt will appear (" + hk + " shared items)\n" : "") +
+                         "\nDeletion happens only after all backups succeed.";
+            if (MessageBox.Show(this, msg, "Registry cleanup", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
 
             BtnRegScan.IsEnabled = false; BtnRegDelete.IsEnabled = false;
             bool hadElev = Elevation.Active;
             try
             {
                 string dir = Path.Combine(RegBackupRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-                RegStatus.Text = "מגבה...";
+                RegStatus.Text = "Backing up...";
                 string berr = await Task.Run(() => BackupKeys(sel, dir));
-                if (berr != null) { RegStatus.Text = "הגיבוי נכשל, לא נמחק כלום: " + berr; return; }
+                if (berr != null) { RegStatus.Text = "Backup failed, nothing was deleted: " + berr; return; }
 
                 int done = 0, skipped = 0;
                 foreach (var r in sel.Where(x => !x.Hklm))
@@ -152,30 +152,30 @@ namespace PCCenter
 
                 if (hk > 0)
                 {
-                    RegStatus.Text = "ממתין לאישור הרשאות (UAC)...";
+                    RegStatus.Text = "Waiting for permission approval (UAC)...";
                     string err = await EnsureCaps(new[] { Elevation.CapRegistry, Elevation.CapRestore }, 30, false);
-                    if (err != null) { RegStatus.Text = "נמחקו " + LRM + done + " פריטים של המשתמש. הפריטים המשותפים לא נמחקו: " + err + "\nהגיבוי נשמר ב-" + dir; await AfterReg(done, skipped, dir); return; }
-                    RegStatus.Text = "יוצר נקודת שחזור...";
+                    if (err != null) { RegStatus.Text = "Deleted " + done + " user items. Shared items were not deleted: " + err + "\nBackup saved in " + dir; await AfterReg(done, skipped, dir); return; }
+                    RegStatus.Text = "Creating restore point...";
                     var rp = (await Elevation.Send("RESTORE")).Split('|');
-                    string rpNote = rp[0] == "OK" ? "נקודת שחזור נוצרה" : rp.Length > 1 && rp[1] == "THROTTLE" ? "נקודת שחזור מהיממה האחרונה תשמש" : "לא נוצרה נקודת שחזור";
+                    string rpNote = rp[0] == "OK" ? "Restore point created" : rp.Length > 1 && rp[1] == "THROTTLE" ? "Restore point from the last 24 hours will be used" : "No restore point created";
                     string payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join("\n", sel.Where(x => x.Hklm).Select(x => x.View + "|" + x.Key))));
                     var r2 = (await Elevation.Send("REGDEL|" + payload)).Split('|');
                     if (r2[0] == "OK" && r2.Length > 2) { done += int.Parse(r2[1]); skipped += int.Parse(r2[2]); RegStatus.Text = rpNote + ". "; }
-                    else { RegStatus.Text = "המחיקה המשותפת נכשלה: " + (r2.Length > 1 ? r2[1] : "") + ". "; }
+                    else { RegStatus.Text = "Shared deletion failed: " + (r2.Length > 1 ? r2[1] : "") + ". "; }
                     if (!hadElev) { await Elevation.Stop(); UpdateElevUi(); }
                 }
                 await AfterReg(done, skipped, dir);
             }
-            catch (Exception ex) { RegStatus.Text = "הניקוי נכשל: " + ex.Message; }
+            catch (Exception ex) { RegStatus.Text = "Cleanup failed: " + ex.Message; }
             finally { BtnRegScan.IsEnabled = true; BtnRegDelete.IsEnabled = true; }
         }
 
         async Task AfterReg(int done, int skipped, string dir)
         {
-            string head = RegStatus.Text.StartsWith("נמחקו") ? "" : RegStatus.Text;
+            string head = RegStatus.Text.StartsWith("Deleted") ? "" : RegStatus.Text;
             _regRows = await Task.Run(() => ScanRegistry());
             RegList.ItemsSource = _regRows;
-            RegStatus.Text = head + "נמחקו " + LRM + done + " פריטים" + (skipped > 0 ? ", " + LRM + skipped + " דולגו (כבר לא יתומים או לא ניתן למחוק)" : "") + ". גיבוי: " + dir;
+            RegStatus.Text = head + "Deleted " + done + " items" + (skipped > 0 ? ", " + skipped + " skipped (no longer orphaned or cannot be deleted)" : "") + ". Backup: " + dir;
         }
 
         static string BackupKeys(List<RegRow> rows, string dir)
@@ -193,7 +193,7 @@ namespace PCCenter
                     var psi = new ProcessStartInfo("reg.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
                     psi.ArgumentList.Add("export"); psi.ArgumentList.Add(full); psi.ArgumentList.Add(file); psi.ArgumentList.Add("/y");
                     if (r.View == 32) psi.ArgumentList.Add("/reg:32"); else psi.ArgumentList.Add("/reg:64");
-                    using (var p = Process.Start(psi)) { p.WaitForExit(20000); if (p.ExitCode != 0 || !File.Exists(file)) return "לא הצלחתי לגבות " + r.Key; }
+                    using (var p = Process.Start(psi)) { p.WaitForExit(20000); if (p.ExitCode != 0 || !File.Exists(file)) return "Could not back up " + r.Key; }
                     index.AppendLine(n.ToString("000") + ".reg  " + full + "  (" + r.View + "-bit)");
                 }
                 File.WriteAllText(Path.Combine(dir, "index.txt"), index.ToString());

@@ -82,12 +82,12 @@ namespace PCCenter
             catch { icon = SystemIcons.Application; }
 
             var menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("פתח את PC Center", null, (s, a) => ShowWindow());
+            menu.Items.Add("Open PC Center", null, (s, a) => ShowWindow());
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("אודות", null, (s, a) => _win.ShowAbout());
-            menu.Items.Add("יציאה", null, (s, a) => Quit());
-            menu.RightToLeft = Forms.RightToLeft.Yes;
+            menu.Items.Add("About", null, (s, a) => _win.ShowAbout());
+            menu.Items.Add("Exit", null, (s, a) => Quit());
+            menu.RightToLeft = Forms.RightToLeft.No;
 
             _tray = new Forms.NotifyIcon
             {

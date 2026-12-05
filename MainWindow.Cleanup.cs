@@ -50,7 +50,7 @@ namespace PCCenter
         {
             double v = b; string[] u = { "B", "KB", "MB", "GB", "TB" }; int i = 0;
             while (v >= 1024 && i < 4) { v /= 1024; i++; }
-            return "\u200E" + (i < 2 ? v.ToString("0") : v.ToString("0.0")) + " " + u[i];
+            return (i < 2 ? v.ToString("0") : v.ToString("0.0")) + " " + u[i];
         }
 
         static bool IsAdmin()
@@ -65,13 +65,13 @@ namespace PCCenter
             string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             _tempCats = new List<TempCat>
             {
-                new TempCat { Title = "קבצים זמניים של המשתמש", Desc = "תיקיית TEMP שלך. קבצים שנוצרו בשעה האחרונה לא ייגעו.", Roots = new[] { Path.GetTempPath() } },
-                new TempCat { Title = "קבצים זמניים של ווינדוס", Desc = "C:\\Windows\\Temp. חלק מהקבצים דורשים הרשאות מנהל ויידלגו.", Roots = new[] { Path.Combine(win, "Temp") } },
-                new TempCat { Title = "מטמון תמונות ממוזערות", Desc = "ווינדוס תבנה אותו מחדש לפי הצורך.", Roots = new[] { Path.Combine(local, "Microsoft", "Windows", "Explorer") }, Pattern = "thumbcache_*.db" },
-                new TempCat { Title = "מטמון אינטרנט (INetCache)", Desc = "קבצים שנשמרו על ידי רכיבי ווינדוס ודפדפן ישן.", Roots = new[] { Path.Combine(local, "Microsoft", "Windows", "INetCache") } },
-                new TempCat { Title = "דוחות קריסה", Desc = "דמפים ודוחות שגיאה. אם אתה עושה בדיקת תקלה עכשיו, אל תנקה.", Roots = new[] { Path.Combine(local, "CrashDumps"), Path.Combine(local, "Microsoft", "Windows", "WER") } },
+                new TempCat { Title = "User temporary files", Desc = "Your TEMP folder. Files created in the last hour are left alone.", Roots = new[] { Path.GetTempPath() } },
+                new TempCat { Title = "Windows temporary files", Desc = "C:\\Windows\\Temp. Some files require administrator rights and will be skipped.", Roots = new[] { Path.Combine(win, "Temp") } },
+                new TempCat { Title = "Thumbnail cache", Desc = "Windows rebuilds it as needed.", Roots = new[] { Path.Combine(local, "Microsoft", "Windows", "Explorer") }, Pattern = "thumbcache_*.db" },
+                new TempCat { Title = "Internet cache (INetCache)", Desc = "Files saved by Windows components and legacy browsers.", Roots = new[] { Path.Combine(local, "Microsoft", "Windows", "INetCache") } },
+                new TempCat { Title = "Crash reports", Desc = "Dumps and error reports. If you are troubleshooting right now, do not clean.", Roots = new[] { Path.Combine(local, "CrashDumps"), Path.Combine(local, "Microsoft", "Windows", "WER") } },
             };
-            foreach (var c in _tempCats) c.SizeText = "לא נסרק";
+            foreach (var c in _tempCats) c.SizeText = "Not scanned";
             TempList.ItemsSource = _tempCats;
 
         }
@@ -81,7 +81,7 @@ namespace PCCenter
         async void OnTempScan(object sender, RoutedEventArgs e)
         {
             BtnTempScan.IsEnabled = false; BtnTempClean.IsEnabled = false;
-            TempStatus.Text = "סורק...";
+            TempStatus.Text = "Scanning...";
             var cats = _tempCats.ToList();
             await Task.Run(() =>
             {
@@ -95,12 +95,12 @@ namespace PCCenter
                             try { if (fi.LastWriteTime > cutoff) continue; c.Files.Add(fi.FullName); c.Size += fi.Length; } catch { }
                         }
                     c.Scanned = true;
-                    c.SizeText = FmtSize(c.Size) + " · " + "\u200E" + c.Files.Count + " קבצים";
+                    c.SizeText = FmtSize(c.Size) + " · " + c.Files.Count + " files";
                 }
             });
             TempList.ItemsSource = null; TempList.ItemsSource = _tempCats;
             long total = _tempCats.Sum(c => c.Size);
-            TempStatus.Text = "הסריקה הסתיימה: אפשר לפנות עד " + FmtSize(total) + ". לא נבחר כלום. סמן מה לנקות ולחץ 'נקה נבחרים'.";
+            TempStatus.Text = "Scan finished: up to " + FmtSize(total) + " can be freed. Nothing is selected. Check what to clean and click 'Clean selected'.";
             BtnTempScan.IsEnabled = true; BtnTempClean.IsEnabled = true;
         }
 
@@ -114,15 +114,15 @@ namespace PCCenter
         async void OnTempClean(object sender, RoutedEventArgs e)
         {
             var sel = _tempCats.Where(c => c.Checked && c.Scanned && c.Files.Count > 0).ToList();
-            if (sel.Count == 0) { TempStatus.Text = "לא נבחר כלום (או שלא נסרק). סרוק, סמן ואז נקה."; return; }
+            if (sel.Count == 0) { TempStatus.Text = "Nothing selected (or not scanned). Scan, select, then clean."; return; }
             long size = sel.Sum(c => c.Size);
             string list = string.Join("\n", sel.Select(c => " - " + c.Title + " (" + c.SizeText + ")"));
-            string msg = "למחוק את הקבצים האלה לצמיתות?\n\n" + list + "\n\nסה\"כ בערך " + FmtSize(size) +
-                         ".\nהמחיקה סופית ואינה עוברת לסל המחזור. קבצים שבשימוש יידלגו.";
-            if (MessageBox.Show(this, msg, "ניקוי קבצים זמניים", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            string msg = "Permanently delete these files?\n\n" + list + "\n\nTotal about " + FmtSize(size) +
+                         ".\nDeletion is permanent and does not go to the Recycle Bin. Files in use will be skipped.";
+            if (MessageBox.Show(this, msg, "Clean temporary files", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
 
             BtnTempScan.IsEnabled = false; BtnTempClean.IsEnabled = false;
-            TempStatus.Text = "מנקה...";
+            TempStatus.Text = "Cleaning...";
             long freed = 0; int fail = 0;
             await Task.Run(() =>
             {
@@ -132,11 +132,11 @@ namespace PCCenter
                     {
                         try { var fi = new FileInfo(f); long l = fi.Length; fi.Delete(); freed += l; } catch { fail++; }
                     }
-                    c.Files.Clear(); c.Size = 0; c.Scanned = false; c.Checked = false; c.SizeText = "נוקה - סרוק שוב";
+                    c.Files.Clear(); c.Size = 0; c.Scanned = false; c.Checked = false; c.SizeText = "Cleaned - scan again";
                 }
             });
             TempList.ItemsSource = null; TempList.ItemsSource = _tempCats;
-            TempStatus.Text = "נוקו " + FmtSize(freed) + (fail > 0 ? ". \u200E" + fail + " קבצים דולגו (בשימוש או חסרי הרשאה)." : ".");
+            TempStatus.Text = "Cleaned " + FmtSize(freed) + (fail > 0 ? ". " + fail + " files skipped (in use or no permission)." : ".");
             BtnTempScan.IsEnabled = true; BtnTempClean.IsEnabled = true;
         }
 
@@ -162,17 +162,17 @@ namespace PCCenter
         {
             if (_bigCts != null) { _bigCts.Cancel(); return; }          // button doubles as "stop"
             long minMb;
-            if (!long.TryParse(BigMin.Text.Trim(), out minMb) || minMb < 1) { BigStatus.Text = "הגודל המינימלי חייב להיות מספר (MB), לדוגמה 200."; return; }
+            if (!long.TryParse(BigMin.Text.Trim(), out minMb) || minMb < 1) { BigStatus.Text = "The minimum size must be a number (MB), for example 200."; return; }
             long min = minMb * 1024 * 1024;
             _bigCts = new CancellationTokenSource();
             var ct = _bigCts.Token;
-            BtnBigScan.Content = "עצור";
-            BigStatus.Text = "סורק את כל הכוננים הקבועים... זה יכול לקחת כמה דקות.";
+            BtnBigScan.Content = "Stop";
+            BigStatus.Text = "Scanning all fixed drives... this can take a few minutes.";
             _big = new List<BigFile>(); RenderBig();
             var found = new List<BigFile>();
             var cur = new string[1];
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-            timer.Tick += (s, a) => BigStatus.Text = "סורק: " + cur[0] + "  (\u200E" + found.Count + " נמצאו)";
+            timer.Tick += (s, a) => BigStatus.Text = "Scanning: " + cur[0] + "  (" + found.Count + " found)";
             timer.Start();
             try
             {
@@ -181,16 +181,16 @@ namespace PCCenter
                     foreach (var d in DriveInfo.GetDrives().Where(x => x.DriveType == DriveType.Fixed && x.IsReady))
                         ScanDir(d.RootDirectory.FullName, min, found, cur, ct);
                 });
-                BigStatus.Text = ct.IsCancellationRequested ? "הסריקה נעצרה. מוצגים " + found.Count + " קבצים." : "נמצאו " + found.Count + " קבצים גדולים מ-\u200E" + minMb + " MB.";
+                BigStatus.Text = ct.IsCancellationRequested ? "Scan stopped. Showing " + found.Count + " files." : "Found " + found.Count + " files larger than " + minMb + " MB.";
             }
-            catch (Exception ex) { BigStatus.Text = "הסריקה נכשלה: " + ex.Message; }
+            catch (Exception ex) { BigStatus.Text = "Scan failed: " + ex.Message; }
             finally
             {
                 timer.Stop();
                 _big = found.OrderByDescending(b => b.Size).Take(300).ToList();
                 RenderBig();
                 _bigCts.Dispose(); _bigCts = null;
-                BtnBigScan.Content = "סרוק קבצים גדולים";
+                BtnBigScan.Content = "Scan large files";
             }
         }
 
@@ -224,7 +224,7 @@ namespace PCCenter
             BigList.ItemsSource = v;
             foreach (var b in new[] { CatAll, CatVideo, CatImage, CatOffice, CatSystem, CatOther })
                 b.BorderBrush = (string)b.Tag == _bigFilter ? new SolidColorBrush(Color.FromRgb(0x4C, 0xC3, 0x8A)) : (Brush)FindResource("Line");
-            BigCount.Text = _big.Count == 0 ? "" : "\u200E" + v.Count + " קבצים · " + FmtSize(v.Sum(b => b.Size));
+            BigCount.Text = _big.Count == 0 ? "" : v.Count + " files · " + FmtSize(v.Sum(b => b.Size));
         }
 
         void OnBigCat(object sender, RoutedEventArgs e) { _bigFilter = (string)((Button)sender).Tag; RenderBig(); }
@@ -236,7 +236,7 @@ namespace PCCenter
             try
             {
                 if (File.Exists(b.FullPath)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + b.FullPath + "\"");
-                else BigStatus.Text = "הקובץ כבר לא קיים.";
+                else BigStatus.Text = "The file no longer exists.";
             }
             catch (Exception ex) { BigStatus.Text = ex.Message; }
         }
@@ -245,15 +245,15 @@ namespace PCCenter
         {
             var b = ((Button)sender).Tag as BigFile;
             if (b == null || b.ViewOnly) return;
-            string msg = "להעביר לסל המחזור?\n\n" + b.FullPath + "\n(" + b.SizeText + ")\n\nאפשר לשחזר מסל המחזור כל עוד לא רוקן.";
-            if (MessageBox.Show(this, msg, "מחיקת קובץ", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            string msg = "Move to the Recycle Bin?\n\n" + b.FullPath + "\n(" + b.SizeText + ")\n\nYou can restore it from the Recycle Bin until it is emptied.";
+            if (MessageBox.Show(this, msg, "Delete file", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             try
             {
                 FileSystem.DeleteFile(b.FullPath, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
                 _big.Remove(b); RenderBig();
-                BigStatus.Text = "הועבר לסל המחזור: " + b.Name;
+                BigStatus.Text = "Moved to the Recycle Bin: " + b.Name;
             }
-            catch (Exception ex) { BigStatus.Text = "לא הצלחתי למחוק: " + ex.Message; }
+            catch (Exception ex) { BigStatus.Text = "Could not delete: " + ex.Message; }
         }
     }
 }

@@ -48,11 +48,11 @@ namespace PCCenter
         public static List<StartupItem> List()
         {
             var list = new List<StartupItem>();
-            FromRun(list, RegistryHive.CurrentUser, RunPath, "Run", "משתמש (Run)");
-            FromRun(list, RegistryHive.LocalMachine, RunPath, "Run", "מערכת (Run) - מנהל");
-            FromRun(list, RegistryHive.LocalMachine, Run32Path, "Run32", "מערכת 32-bit - מנהל");
-            FromFolder(list, Environment.GetFolderPath(Environment.SpecialFolder.Startup), RegistryHive.CurrentUser, "תיקיית הפעלה (משתמש)");
-            FromFolder(list, Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), RegistryHive.LocalMachine, "תיקיית הפעלה (כולם) - מנהל");
+            FromRun(list, RegistryHive.CurrentUser, RunPath, "Run", "User (Run)");
+            FromRun(list, RegistryHive.LocalMachine, RunPath, "Run", "System (Run) - admin");
+            FromRun(list, RegistryHive.LocalMachine, Run32Path, "Run32", "System 32-bit - admin");
+            FromFolder(list, Environment.GetFolderPath(Environment.SpecialFolder.Startup), RegistryHive.CurrentUser, "Startup folder (user)");
+            FromFolder(list, Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), RegistryHive.LocalMachine, "Startup folder (all users) - admin");
             return list.OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
@@ -226,14 +226,14 @@ namespace PCCenter
         public static string Add(string path)
         {
             string ext = Path.GetExtension(path).ToLowerInvariant();
-            if (!File.Exists(path)) throw new FileNotFoundException("הקובץ לא נמצא");
+            if (!File.Exists(path)) throw new FileNotFoundException("File not found");
             if (ext == ".lnk")
             {
                 string dest = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), Path.GetFileName(path));
                 File.Copy(path, dest, true);
                 return Path.GetFileNameWithoutExtension(path);
             }
-            if (ext != ".exe" && ext != ".bat" && ext != ".cmd") throw new InvalidOperationException("אפשר להוסיף רק קובץ exe, bat, cmd או קיצור דרך (lnk).");
+            if (ext != ".exe" && ext != ".bat" && ext != ".cmd") throw new InvalidOperationException("Only exe, bat, cmd or shortcut (lnk) files can be added.");
             using (var bk = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64))
             using (var k = bk.CreateSubKey(RunPath, true))
             {

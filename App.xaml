@@ -242,7 +242,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
-                        <Grid FlowDirection="LeftToRight">
+                        <Grid>
                             <Border Background="#262935" CornerRadius="4"/>
                             <Border x:Name="PART_Track"/>
                             <Border x:Name="PART_Indicator" HorizontalAlignment="Left"

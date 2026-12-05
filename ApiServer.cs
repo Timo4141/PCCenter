@@ -61,8 +61,8 @@ namespace PCCenter
             try
             {
                 int pid = OwnerPid(c.Request.RemoteEndPoint.Port);
-                string name = "לא ידוע", path = "";
-                if (pid > 0) try { var p = System.Diagnostics.Process.GetProcessById(pid); name = p.ProcessName; try { path = p.MainModule.FileName; } catch { } } catch { name = "תהליך " + pid + " (הסתיים)"; }
+                string name = "Unknown", path = "";
+                if (pid > 0) try { var p = System.Diagnostics.Process.GetProcessById(pid); name = p.ProcessName; try { path = p.MainModule.FileName; } catch { } } catch { name = "Process " + pid + " (exited)"; }
                 string key = pid > 0 ? name + "#" + pid : "unknown";
                 lock (Clients)
                 {

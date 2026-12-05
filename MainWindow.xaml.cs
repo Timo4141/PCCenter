@@ -48,8 +48,8 @@ namespace PCCenter
 
             if (App.Preview)
             {
-                Title = "PC Center (תצוגה מקדימה)";
-                VersionText.Text = "תצוגה מקדימה: " + VersionText.Text;
+                Title = "PC Center (preview)";
+                VersionText.Text = "Preview: " + VersionText.Text;
                 AutoStart.IsEnabled = false;
             }
 
@@ -89,7 +89,7 @@ namespace PCCenter
         {
             var now = DateTime.Now;
             ClockText.Text = now.ToString("HH:mm:ss");
-            DateText.Text = now.ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("he-IL"));
+            DateText.Text = now.ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("en-US"));
 
             double cpuV = _cpu == null ? 0 : Math.Min(100, _cpu.NextValue());
             SetMeter(CpuText, CpuBar, cpuV, "%", 0x4CC38A);
@@ -105,7 +105,7 @@ namespace PCCenter
                 HwRamText.Text = used.ToString("0.0") + " / " + total.ToString("0") + " GB";
                 HwRamBar.Value = ms.dwMemoryLoad;
                 HwRamBar.Foreground = RamBar.Foreground;
-                HwRamSub.Text = ms.dwMemoryLoad + "% בשימוש";
+                HwRamSub.Text = ms.dwMemoryLoad + "% in use";
             }
 
             try
@@ -117,17 +117,17 @@ namespace PCCenter
                 FreeBar.Foreground = new System.Windows.Media.SolidColorBrush(
                     free / tot < 0.1 ? System.Windows.Media.Color.FromRgb(0xE5, 0x5B, 0x5B)
                                      : System.Windows.Media.Color.FromRgb(0xB5, 0x8C, 0xF0));
-                FreeSub.Text = "מתוך \u200E" + tot.ToString("0") + " GB";
-                OvFree.Text = "\u200E" + free.ToString("0") + " GB מתוך \u200E" + tot.ToString("0") + " GB";
+                FreeSub.Text = "of " + tot.ToString("0") + " GB";
+                OvFree.Text = free.ToString("0") + " GB of " + tot.ToString("0") + " GB";
                 bool lowDisk = free / tot < 0.1, hotGpu = OvTempBar.Value >= 85;
                 OvWarn.Text = (lowDisk || hotGpu)
-                    ? string.Join(" · ", new[] { lowDisk ? "מקום פנוי נמוך ב-C:" : null, hotGpu ? "GPU חם" : null }.Where(x => x != null))
-                    : "אין";
+                    ? string.Join(" · ", new[] { lowDisk ? "Low free space on C:" : null, hotGpu ? "GPU hot" : null }.Where(x => x != null))
+                    : "None";
                 OvWarn.Foreground = (lowDisk || hotGpu) ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE7, 0xB2, 0x4C))
                                                         : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4C, 0xC3, 0x8A));
             }
             catch { }
-            try { OvNet.Text = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable() ? "מחובר" : "אין חיבור"; }
+            try { OvNet.Text = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable() ? "Connected" : "No connection"; }
             catch { OvNet.Text = "--"; }
 
             _ = UpdateHardware();
@@ -196,26 +196,26 @@ namespace PCCenter
 
         void OnOpenPcWatch(object sender, RoutedEventArgs e)
         {
-            try { LogTools.OpenFolder(LogTools.PcWatchLogs); } catch (Exception ex) { LogStatus.Text = "שגיאה: " + ex.Message; }
+            try { LogTools.OpenFolder(LogTools.PcWatchLogs); } catch (Exception ex) { LogStatus.Text = "Error: " + ex.Message; }
         }
 
         void OnOpenModeLog(object sender, RoutedEventArgs e)
         {
-            try { LogTools.OpenFile(LogTools.ModeLog); } catch (Exception ex) { LogStatus.Text = "שגיאה: " + ex.Message; }
+            try { LogTools.OpenFile(LogTools.ModeLog); } catch (Exception ex) { LogStatus.Text = "Error: " + ex.Message; }
         }
 
         async void OnExportLogs(object sender, RoutedEventArgs e)
         {
             var btn = (Button)sender;
             btn.IsEnabled = false;
-            LogStatus.Text = "אוסף לוגים...";
+            LogStatus.Text = "Collecting logs...";
             try
             {
                 string zip = await Task.Run(() => LogTools.ExportBundle());
-                LogStatus.Text = "נוצר: " + zip;
+                LogStatus.Text = "Created: " + zip;
                 Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + zip + "\"") { UseShellExecute = true });
             }
-            catch (Exception ex) { LogStatus.Text = "שגיאה: " + ex.Message; }
+            catch (Exception ex) { LogStatus.Text = "Error: " + ex.Message; }
             finally { btn.IsEnabled = true; }
         }
 
@@ -241,7 +241,7 @@ namespace PCCenter
                         k.DeleteValue(RunName, false);
                 }
             }
-            catch (Exception ex) { MessageBox.Show(this, "לא הצלחתי לעדכן הפעלה אוטומטית: " + ex.Message, "PC Center"); }
+            catch (Exception ex) { MessageBox.Show(this, "Could not update auto-start: " + ex.Message, "PC Center"); }
         }
 
         // ---------- window ----------

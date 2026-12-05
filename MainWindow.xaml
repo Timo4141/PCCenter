@@ -808,7 +808,7 @@
                 <WrapPanel Margin="0,4,0,0">
                     <CheckBox x:Name="RestartPrompt" Content="הצע לי הפעלה מחדש כשמומלץ" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Margin="0,0,14,0" Checked="OnUpdSettings" Unchecked="OnUpdSettings"/>
                     <TextBlock Text="לפחות כל" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="RestartDays" Width="150" SelectionChanged="OnUpdSettings"/>
+                    <ComboBox x:Name="RestartDays" Width="210" SelectionChanged="OnUpdSettings"/>
                 </WrapPanel>
                 <TextBlock x:Name="RestartStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
             </StackPanel>

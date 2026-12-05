@@ -19,7 +19,7 @@ namespace PCCenter
 
         static string Netsh(string args)
         {
-            var psi = new ProcessStartInfo("netsh.exe", args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            var psi = new ProcessStartInfo(SysExe("netsh.exe"), args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             using (var p = Process.Start(psi))
             {
                 string o = p.StandardOutput.ReadToEnd();
@@ -154,7 +154,7 @@ namespace PCCenter
         static string WuUninstall(string kb)
         {
             if (!Regex.IsMatch(kb, "^[0-9]{6,8}$")) return "ERR|Invalid KB number";
-            var psi = new ProcessStartInfo("wusa.exe", "/uninstall /kb:" + kb + " /quiet /norestart") { UseShellExecute = false, CreateNoWindow = true };
+            var psi = new ProcessStartInfo(SysExe("wusa.exe"), "/uninstall /kb:" + kb + " /quiet /norestart") { UseShellExecute = false, CreateNoWindow = true };
             using (var p = Process.Start(psi))
             {
                 if (!p.WaitForExit(900000)) { try { p.Kill(); } catch { } return "ERR|Uninstall did not finish in time"; }

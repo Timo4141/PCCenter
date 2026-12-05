@@ -69,7 +69,11 @@ namespace PCCenter
             {
                 _pipe = new NamedPipeClientStream(".", pipe, PipeDirection.InOut);
                 await Task.Run(() => _pipe.Connect(20000));
-                _r = new StreamReader(_pipe, Encoding.UTF8);
+                // make sure we are talking to the helper we just started, not a process that squatted on the pipe name
+                uint spid;
+                if (_proc != null && (!GetNamedPipeServerProcessId(_pipe.SafePipeHandle.DangerousGetHandle(), out spid) || spid != (uint)_proc.Id))
+                    throw new Exception("The pipe does not belong to the started helper");
+                _r =new StreamReader(_pipe, Encoding.UTF8);
                 _w = new StreamWriter(_pipe, new UTF8Encoding(false)) { AutoFlush = true };
                 string resp = await Task.Run(() => { _w.WriteLine("PING"); return _r.ReadLine(); });
                 if (resp != "OK") throw new Exception("Unexpected response");
@@ -113,6 +117,8 @@ namespace PCCenter
 
         [DllImport("kernel32.dll")]
         static extern bool GetNamedPipeClientProcessId(IntPtr pipe, out uint clientPid);
+        [DllImport("kernel32.dll")]
+        static extern bool GetNamedPipeServerProcessId(IntPtr pipe, out uint serverPid);
 
         public static void RunHelper(string[] a)
         {
@@ -127,8 +133,10 @@ namespace PCCenter
                 var caps = new HashSet<string>(a[5].Split(',').Where(c => AllCaps.Contains(c)));
 
                 var sec = new PipeSecurity();
+                // ReadWrite is what the client's GENERIC_READ|GENERIC_WRITE open needs; with maxInstances 1 it cannot add instances.
+                // FirstPipeInstance makes creation fail if another process pre-created (squatted) the name.
                 sec.AddAccessRule(new PipeAccessRule(sid, PipeAccessRights.ReadWrite, System.Security.AccessControl.AccessControlType.Allow));
-                using (var server = NamedPipeServerStreamAcl.Create(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.None, 0, 0, sec))
+                using (var server = NamedPipeServerStreamAcl.Create(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.FirstPipeInstance, 0, 0, sec))
                 {
                     new Thread(() =>
                     {
@@ -186,6 +194,9 @@ namespace PCCenter
             return "ERR|Unknown command";
         }
 
+        /// <summary>Full System32 path: the elevated helper must never pick up a same-named exe from the app folder or the current directory.</summary>
+        static string SysExe(string rel) { return Path.Combine(Environment.SystemDirectory, rel); }
+
         static LibreHardwareMonitor.Hardware.Computer _hw;
 
         // entries '~', fields '^': hardware^type^name^value
@@ -218,7 +229,7 @@ namespace PCCenter
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
+                FileName = SysExe(@"WindowsPowerShell\v1.0\powershell.exe"),
                 Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + cmd + "\"",
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true,
                 StandardOutputEncoding = Encoding.UTF8
@@ -267,7 +278,7 @@ namespace PCCenter
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
+                FileName = SysExe(@"WindowsPowerShell\v1.0\powershell.exe"),
                 Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Checkpoint-Computer -Description 'PC Center' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningAction Stop\"",
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true
             };
@@ -291,9 +302,36 @@ namespace PCCenter
             var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
             foreach (var fi in new DirectoryInfo(dir).EnumerateFiles("*", opts))
             {
-                try { if (fi.LastWriteTime > cutoff) continue; long l = fi.Length; fi.Delete(); freed += l; } catch { fail++; }
+                try { if (fi.LastWriteTime > cutoff) continue; long l = fi.Length; if (DeleteInside(fi.FullName, dir)) freed += l; else fail++; } catch { fail++; }
             }
             return "OK|" + freed + "|" + fail;
+        }
+
+        // Windows\Temp is writable by every local user, so a folder seen during enumeration can be swapped for a junction
+        // before the delete (and the elevated delete would then follow it into System32). Delete through a handle instead:
+        // open without following a final reparse point, check where the handle really points, then mark that handle for deletion.
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr sa, uint disposition, uint flags, IntPtr template);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern uint GetFinalPathNameByHandleW(Microsoft.Win32.SafeHandles.SafeFileHandle h, StringBuilder path, uint len, uint flags);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle h, int cls, ref byte deleteFile, uint size);
+
+        static bool DeleteInside(string path, string root)
+        {
+            const uint DELETE = 0x00010000, FILE_READ_ATTRIBUTES = 0x80, SHARE_ALL = 7, OPEN_EXISTING = 3, FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
+            using (var h = CreateFileW(@"\\?\" + path, DELETE | FILE_READ_ATTRIBUTES, SHARE_ALL, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, IntPtr.Zero))
+            {
+                if (h.IsInvalid) return false;
+                var sb = new StringBuilder(1024);
+                uint n = GetFinalPathNameByHandleW(h, sb, (uint)sb.Capacity, 0);
+                if (n == 0 || n >= sb.Capacity) return false;
+                string real = sb.ToString();
+                if (real.StartsWith(@"\\?\", StringComparison.Ordinal)) real = real.Substring(4);
+                if (!real.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) return false;   // redirected outside Windows\Temp
+                byte del = 1;
+                return SetFileInformationByHandle(h, 4 /* FileDispositionInfo */, ref del, 1);
+            }
         }
 
         static string StartupOp(string[] p)

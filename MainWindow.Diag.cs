@@ -69,7 +69,11 @@ namespace PCCenter
                 "\n\nהחבילה לא נשלחת אוטומטית: היא רק נפתחת או מועתקת, ואתה שולח בעצמך.", "ייצוא חבילת בדיקה", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
         }
 
-        void RevealZip() { try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + _diagZip + "\""); } catch { } }
+        void RevealZip()
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetDirectoryName(_diagZip)) { UseShellExecute = true }); }
+            catch (Exception ex) { DiagStatus.Text = "לא הצלחתי לפתוח את התיקייה: " + ex.Message; }
+        }
 
         void OnDiagFolder(object sender, RoutedEventArgs e) { if (ZipReady()) RevealZip(); }
 

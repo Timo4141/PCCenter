@@ -159,6 +159,17 @@ namespace PCCenter
             ActionStatus.Text = r[0] == "OK" ? r[1] : "השחזור נכשל: " + (r.Length > 1 ? r[1] : "");
         }
 
+        async void OnRpDelete(object sender, RoutedEventArgs e)
+        {
+            var it = ((System.Windows.Controls.Button)sender).Tag as RpItem;
+            if (it == null || !Elevation.Has(Elevation.CapRestore)) return;
+            string msg = "למחוק את נקודת השחזור?\n" + it.Desc + "  (" + it.Date + ")\n\nהמחיקה סופית ואי אפשר יהיה לחזור לנקודה הזאת. המחשב והקבצים לא ישתנו.";
+            if (MessageBox.Show(this, msg, "מחיקת נקודת שחזור", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            var r = (await Elevation.Send("RPDELETE|" + it.Seq)).Split('|');
+            ActionStatus.Text = r[0] == "OK" ? r[1] : "המחיקה נכשלה. נסה שוב או מחק דרך 'פתח שחזור מערכת של ווינדוס'.";
+            await LoadRestorePoints();
+        }
+
         void OnRestoreWizard(object sender, RoutedEventArgs e)
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("rstrui.exe") { UseShellExecute = true }); }

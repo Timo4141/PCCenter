@@ -170,6 +170,7 @@ namespace PCCenter
                 case "PING": return "OK";
                 case "RESTORE": return caps.Contains(CapRestore) ? Restore() : "ERR|היכולת לא אושרה";
                 case "RPLIST": return caps.Contains(CapRestore) ? RpList() : "ERR|היכולת לא אושרה";
+                case "RPDELETE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpDelete(p[1]) : "ERR|היכולת לא אושרה";
                 case "RPRESTORE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpRestore(p[1]) : "ERR|היכולת לא אושרה";
                 case "WINTEMP": return caps.Contains(CapWinTemp) ? WinTemp() : "ERR|היכולת לא אושרה";
                 case "STARTUP": return caps.Contains(CapStartup) && p.Length == 6 ? StartupOp(p) : "ERR|היכולת לא אושרה";
@@ -204,6 +205,17 @@ namespace PCCenter
                         .Select(l => l.Replace("|", " ").Replace("~", " ")).Where(l => l.Split('^').Length >= 3);
             if (!rows.Any() && !string.IsNullOrWhiteSpace(err)) return "ERR|" + err.Trim().Split('\n')[0];
             return "OK|" + string.Join("~", rows);
+        }
+
+        [DllImport("srclient.dll")]
+        static extern uint SRRemoveRestorePoint(uint rpNum);
+
+        static string RpDelete(string seq)
+        {
+            string list = RpList();
+            if (!list.StartsWith("OK|") || !list.Split('|')[1].Split('~').Any(r => r.StartsWith(seq + "^"))) return "ERR|נקודת השחזור לא נמצאה";
+            uint rc = SRRemoveRestorePoint(uint.Parse(seq));
+            return rc == 0 ? "OK|נקודת השחזור נמחקה." : "ERR|קוד " + rc;
         }
 
         static string RpRestore(string seq)

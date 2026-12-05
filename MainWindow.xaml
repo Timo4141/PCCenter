@@ -819,7 +819,10 @@
                                         <TextBlock Text="{Binding Desc}"/>
                                         <TextBlock Text="{Binding Date}" Foreground="{StaticResource Dim}" FontSize="11"/>
                                     </StackPanel>
-                                    <Button Grid.Column="1" Content="שחזר" Tag="{Binding}" Padding="14,4" Click="OnRpRestore" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="שחזר" Tag="{Binding}" Padding="14,4" Margin="0,0,6,0" Click="OnRpRestore"/>
+                                        <Button Content="מחק" Tag="{Binding}" Padding="14,4" Click="OnRpDelete"/>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
                         </DataTemplate>

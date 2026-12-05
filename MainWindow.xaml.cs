@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -53,6 +53,15 @@ namespace PCCenter
             AutoStart.IsChecked = IsAutoStart();
             _loadingAutoStart = false;
 
+            if (App.Preview)
+            {
+                Title = "PC Center (תצוגה מקדימה)";
+                VersionText.Text = "תצוגה מקדימה: " + VersionText.Text;
+                AutoStart.IsEnabled = false;
+                BtnGame.IsEnabled = BtnPhoto.IsEnabled = BtnNormal.IsEnabled = false;
+                ModeStatus.Text = "תצוגה מקדימה: כפתורי המצבים מנוטרלים. הם פועלים בגרסה המותקנת.";
+            }
+
             _cpu = MakeCounter("Processor Information", "% Processor Utility", "_Total")
                    ?? MakeCounter("Processor", "% Processor Time", "_Total");
             _disk = MakeCounter("PhysicalDisk", "% Disk Time", "_Total");
@@ -77,7 +86,9 @@ namespace PCCenter
             ClockText.Text = now.ToString("HH:mm:ss");
             DateText.Text = now.ToString("dddd, d MMMM yyyy", new System.Globalization.CultureInfo("he-IL"));
 
-            SetMeter(CpuText, CpuBar, _cpu == null ? 0 : Math.Min(100, _cpu.NextValue()), "%", 0x4CC38A);
+            double cpuV = _cpu == null ? 0 : Math.Min(100, _cpu.NextValue());
+            SetMeter(CpuText, CpuBar, cpuV, "%", 0x4CC38A);
+            SetMeter(HwCpuText, HwCpuBar, cpuV, "%", 0x4CC38A);
             SetMeter(DiskText, DiskBar, _disk == null ? 0 : Math.Min(100, _disk.NextValue()), "%", 0xE7B24C);
 
             var ms = new MEMORYSTATUSEX();
@@ -86,6 +97,10 @@ namespace PCCenter
                 SetMeter(RamText, RamBar, ms.dwMemoryLoad, "%", 0x5AA9F0);
                 double total = ms.ullTotalPhys / 1073741824.0, used = total - ms.ullAvailPhys / 1073741824.0;
                 RamSub.Text = used.ToString("0.0") + " / " + total.ToString("0.0") + " GB";
+                HwRamText.Text = used.ToString("0.0") + " / " + total.ToString("0") + " GB";
+                HwRamBar.Value = ms.dwMemoryLoad;
+                HwRamBar.Foreground = RamBar.Foreground;
+                HwRamSub.Text = ms.dwMemoryLoad + "% בשימוש";
             }
 
             try
@@ -97,9 +112,18 @@ namespace PCCenter
                 FreeBar.Foreground = new System.Windows.Media.SolidColorBrush(
                     free / tot < 0.1 ? System.Windows.Media.Color.FromRgb(0xE5, 0x5B, 0x5B)
                                      : System.Windows.Media.Color.FromRgb(0xB5, 0x8C, 0xF0));
-                FreeSub.Text = "מתוך " + tot.ToString("0") + " GB";
+                FreeSub.Text = "מתוך \u200E" + tot.ToString("0") + " GB";
+                OvFree.Text = "\u200E" + free.ToString("0") + " GB מתוך \u200E" + tot.ToString("0") + " GB";
+                bool lowDisk = free / tot < 0.1, hotGpu = OvTempBar.Value >= 85;
+                OvWarn.Text = (lowDisk || hotGpu)
+                    ? string.Join(" · ", new[] { lowDisk ? "מקום פנוי נמוך ב-C:" : null, hotGpu ? "GPU חם" : null }.Where(x => x != null))
+                    : "אין";
+                OvWarn.Foreground = (lowDisk || hotGpu) ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE7, 0xB2, 0x4C))
+                                                        : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4C, 0xC3, 0x8A));
             }
             catch { }
+            try { OvNet.Text = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable() ? "מחובר" : "אין חיבור"; }
+            catch { OvNet.Text = "--"; }
 
             _ = UpdateHardware();
 
@@ -242,27 +266,29 @@ namespace PCCenter
 
         void OnHa(object sender, RoutedEventArgs e) { new HaSettingsWindow { Owner = this }.ShowDialog(); }
 
-        void OnLogs(object sender, RoutedEventArgs e)
+        void OnOpenPcWatch(object sender, RoutedEventArgs e)
         {
-            var m = new ContextMenu { FlowDirection = FlowDirection.RightToLeft };
-            void Add(string text, Action a)
+            try { LogTools.OpenFolder(LogTools.PcWatchLogs); } catch (Exception ex) { LogStatus.Text = "שגיאה: " + ex.Message; }
+        }
+
+        void OnOpenModeLog(object sender, RoutedEventArgs e)
+        {
+            try { LogTools.OpenFile(LogTools.ModeLog); } catch (Exception ex) { LogStatus.Text = "שגיאה: " + ex.Message; }
+        }
+
+        async void OnExportLogs(object sender, RoutedEventArgs e)
+        {
+            var btn = (Button)sender;
+            btn.IsEnabled = false;
+            LogStatus.Text = "אוסף לוגים...";
+            try
             {
-                var it = new MenuItem { Header = text };
-                it.Click += (s, ev) => { try { a(); } catch (Exception ex) { ModeStatus.Text = "שגיאה: " + ex.Message; } };
-                m.Items.Add(it);
-            }
-            Add("פתח תיקיית לוגים של PCWatch (קריסות, עומסים)", () => LogTools.OpenFolder(LogTools.PcWatchLogs));
-            Add("פתח לוג החלפת מצבים", () => LogTools.OpenFile(LogTools.ModeLog));
-            m.Items.Add(new Separator());
-            Add("ייצא חבילת לוגים לקריסה (zip)", () =>
-            {
-                ModeStatus.Text = "אוסף לוגים...";
-                string zip = LogTools.ExportBundle();
-                ModeStatus.Text = "נוצר: " + zip;
+                string zip = await Task.Run(() => LogTools.ExportBundle());
+                LogStatus.Text = "נוצר: " + zip;
                 Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + zip + "\"") { UseShellExecute = true });
-            });
-            m.PlacementTarget = (UIElement)sender;
-            m.IsOpen = true;
+            }
+            catch (Exception ex) { LogStatus.Text = "שגיאה: " + ex.Message; }
+            finally { btn.IsEnabled = true; }
         }
 
         void SetModeButtons(bool on) { BtnGame.IsEnabled = BtnPhoto.IsEnabled = BtnNormal.IsEnabled = on; }
@@ -313,7 +339,7 @@ namespace PCCenter
 
         protected override void OnClosing(CancelEventArgs e)
         {
-            if (!App.Quitting) { e.Cancel = true; Hide(); }   // close button = minimize to tray
+            if (!App.Quitting && !App.Preview) { e.Cancel = true; Hide(); }   // close button = minimize to tray (preview just exits)
             base.OnClosing(e);
         }
 

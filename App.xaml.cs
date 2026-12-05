@@ -9,6 +9,8 @@ namespace PCCenter
     public partial class App : Application
     {
         public static bool Quitting;
+        /// <summary>--preview: runs next to the installed copy without touching it (own mutex, no tray, no autostart, no mode changes).</summary>
+        public static bool Preview;
 
         Mutex _mutex;
         EventWaitHandle _showSignal;
@@ -19,9 +21,12 @@ namespace PCCenter
         {
             base.OnStartup(e);
 
+            Preview = Array.IndexOf(e.Args, "--preview") >= 0;
+            string id = Preview ? "PCCenter.Preview" : "PCCenter";
+
             bool first;
-            _mutex = new Mutex(true, @"Local\PCCenter.SingleInstance", out first);
-            _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PCCenter.Show");
+            _mutex = new Mutex(true, @"Local\" + id + ".SingleInstance", out first);
+            _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\" + id + ".Show");
             if (!first)
             {
                 // Already running: ask the first copy to show its window, then quit.
@@ -41,9 +46,9 @@ namespace PCCenter
             if (accent.HasValue) Resources["Accent"] = new System.Windows.Media.SolidColorBrush(accent.Value);
 
             _win = new MainWindow();
-            BuildTray();
+            if (!Preview) BuildTray();
 
-            bool toTray = Array.IndexOf(e.Args, "--tray") >= 0;
+            bool toTray = !Preview && Array.IndexOf(e.Args, "--tray") >= 0;
             if (!toTray) ShowWindow();
         }
 

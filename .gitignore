@@ -3,3 +3,5 @@ obj/
 out/
 shot.png
 *.user
+preview-out/
+shots/

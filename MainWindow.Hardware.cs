@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -81,14 +81,22 @@ namespace PCCenter
         {
             if (g == null) { GpuTitle.Text = "כרטיס מסך: לא זוהה"; return; }
             GpuTitle.Text = g.Name;
-            if (g.Util >= 0) SetMeter(GpuText, GpuBar, g.Util, "%", 0x4CC38A);
+            if (g.Util >= 0)
+            {
+                SetMeter(GpuText, GpuBar, g.Util, "%", 0x4CC38A);
+                SetMeter(OvGpuText, OvGpuBar, g.Util, "%", 0x4CC38A);
+            }
             GpuClock.Text = g.Clock >= 0 ? g.Clock.ToString("0") + " MHz" : "";
             if (g.Temp >= 0)
             {
+                var tc = new SolidColorBrush(g.Temp >= 85 ? Color.FromRgb(0xE5, 0x5B, 0x5B)
+                    : g.Temp >= 75 ? Color.FromRgb(0xE7, 0xB2, 0x4C) : Color.FromRgb(0x4C, 0xC3, 0x8A));
                 GpuTemp.Text = g.Temp.ToString("0") + "°C";
                 GpuTempBar.Value = Math.Min(100, g.Temp);
-                GpuTempBar.Foreground = new SolidColorBrush(g.Temp >= 85 ? Color.FromRgb(0xE5, 0x5B, 0x5B)
-                    : g.Temp >= 75 ? Color.FromRgb(0xE7, 0xB2, 0x4C) : Color.FromRgb(0x4C, 0xC3, 0x8A));
+                GpuTempBar.Foreground = tc;
+                OvTempText.Text = GpuTemp.Text;
+                OvTempBar.Value = GpuTempBar.Value;
+                OvTempBar.Foreground = tc;
             }
             GpuFan.Text = g.Fan >= 0 ? "מאוורר " + g.Fan.ToString("0") + "%" : "";
             if (g.Power >= 0)
@@ -124,7 +132,7 @@ namespace PCCenter
                     rows.Add(new DiskRow
                     {
                         Title = d.Name.TrimEnd('\\') + label,
-                        Sub = free.ToString("0") + " GB פנויים מתוך " + tot.ToString("0"),
+                        Sub = "\u200E" + free.ToString("0") + " GB פנויים מתוך \u200E" + tot.ToString("0") + " GB",
                         Percent = usedPct,
                         Color = new SolidColorBrush(free / tot < 0.1 ? Color.FromRgb(0xE5, 0x5B, 0x5B) : Color.FromRgb(0xB5, 0x8C, 0xF0))
                     });

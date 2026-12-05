@@ -29,7 +29,8 @@ namespace PCCenter
 
     public static class ConnTools
     {
-        static readonly Regex Safe = new Regex(@"^[A-Za-z0-9._\-]{1,100}$");
+        // must not start with '-' or '.': the value is passed on the putty/ssh/telnet command line and could otherwise be read as an option
+        static readonly Regex Safe = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._\-]{0,99}$");
 
         // ---------- what is installed ----------
 

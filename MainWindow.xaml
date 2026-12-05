@@ -802,7 +802,29 @@
                 <WrapPanel>
                     <Button Content="צור נקודת שחזור" Padding="14,6" Margin="0,0,8,6" Click="OnRestorePoint"/>
                     <Button Content="נקה Windows Temp" Padding="14,6" Margin="0,0,8,6" Click="OnWinTempHelper"/>
+                    <Button Content="רענן רשימת נקודות שחזור" Padding="14,6" Margin="0,0,8,6" Click="OnRpRefresh"/>
+                    <Button Content="פתח שחזור מערכת של ווינדוס" Padding="14,6" Margin="0,0,8,6" Click="OnRestoreWizard"/>
                 </WrapPanel>
+                <TextBlock x:Name="RpCount" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,4,0,2"/>
+                <ItemsControl x:Name="RpList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="0,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Desc}"/>
+                                        <TextBlock Text="{Binding Date}" Foreground="{StaticResource Dim}" FontSize="11"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="שחזר" Tag="{Binding}" Padding="14,4" Click="OnRpRestore" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <TextBlock x:Name="ActionStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
                            Text="הפעולות פעילות רק כשההרשאה המתאימה הורחבה למעלה. ניהול הפעלה של פריטי מערכת נעשה בלשונית 'הפעלה'."/>
             </StackPanel>

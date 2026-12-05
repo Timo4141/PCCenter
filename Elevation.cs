@@ -169,10 +169,49 @@ namespace PCCenter
             {
                 case "PING": return "OK";
                 case "RESTORE": return caps.Contains(CapRestore) ? Restore() : "ERR|היכולת לא אושרה";
+                case "RPLIST": return caps.Contains(CapRestore) ? RpList() : "ERR|היכולת לא אושרה";
+                case "RPRESTORE": return caps.Contains(CapRestore) && p.Length == 2 && Regex.IsMatch(p[1], "^[0-9]{1,9}$") ? RpRestore(p[1]) : "ERR|היכולת לא אושרה";
                 case "WINTEMP": return caps.Contains(CapWinTemp) ? WinTemp() : "ERR|היכולת לא אושרה";
                 case "STARTUP": return caps.Contains(CapStartup) && p.Length == 6 ? StartupOp(p) : "ERR|היכולת לא אושרה";
             }
             return "ERR|פקודה לא מוכרת";
+        }
+
+        static string RunPs(string cmd, out string err)
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + cmd + "\"",
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true,
+                StandardOutputEncoding = Encoding.UTF8
+            };
+            using (var pr = Process.Start(psi))
+            {
+                string o = pr.StandardOutput.ReadToEnd();
+                err = pr.StandardError.ReadToEnd();
+                pr.WaitForExit(180000);
+                return o;
+            }
+        }
+
+        // entries separated by '~', fields by '^': seq^date^description
+        static string RpList()
+        {
+            string err;
+            string o = RunPs("Get-ComputerRestorePoint | ForEach-Object { $_.SequenceNumber.ToString() + '^' + [Management.ManagementDateTimeConverter]::ToDateTime($_.CreationTime).ToString('yyyy-MM-dd HH:mm') + '^' + $_.Description }", out err);
+            var rows = o.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(l => l.Replace("|", " ").Replace("~", " ")).Where(l => l.Split('^').Length >= 3);
+            return "OK|" + string.Join("~", rows);
+        }
+
+        static string RpRestore(string seq)
+        {
+            string err;
+            string list = RpList();
+            if (!list.Split('|')[1].Split('~').Any(r => r.StartsWith(seq + "^"))) return "ERR|נקודת השחזור לא נמצאה";
+            RunPs("Restore-Computer -RestorePoint " + seq + " -Confirm:$false", out err);
+            return string.IsNullOrWhiteSpace(err) ? "OK|השחזור התחיל, המחשב יופעל מחדש." : "ERR|" + err.Trim().Split('\n')[0];
         }
 
         static string Restore()

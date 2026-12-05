@@ -61,6 +61,7 @@ namespace PCCenter
             ElevStatus.Text = err ?? (super ? "SUPER POWER פעיל." : "הרשאות מורחבות פעילות.");
             _elevTimer.Start();
             UpdateElevUi();
+            if (err == null && Elevation.Has(Elevation.CapRestore)) await LoadRestorePoints();
         }
 
         async void OnElevStop(object sender, RoutedEventArgs e)
@@ -111,6 +112,46 @@ namespace PCCenter
             ActionStatus.Text = "יוצר נקודת שחזור (עד כמה דקות)...";
             var r = (await Elevation.Send("RESTORE")).Split('|');
             ActionStatus.Text = r[0] == "OK" ? r[1] : "לא נוצרה: " + (r.Length > 1 ? r[1] : "");
+            if (r[0] == "OK") await LoadRestorePoints();
+        }
+
+        public class RpItem { public string Seq { get; set; } public string Date { get; set; } public string Desc { get; set; } }
+
+        async void OnRpRefresh(object sender, RoutedEventArgs e)
+        {
+            if (!Elevation.Has(Elevation.CapRestore)) { ActionStatus.Text = "צריך להרחיב הרשאות עם 'נקודת שחזור' מסומנת (או SUPER POWER)."; return; }
+            await LoadRestorePoints();
+        }
+
+        async System.Threading.Tasks.Task LoadRestorePoints()
+        {
+            var r = (await Elevation.Send("RPLIST")).Split('|');
+            if (r[0] != "OK") { ActionStatus.Text = "לא הצלחתי לקרוא נקודות שחזור: " + (r.Length > 1 ? r[1] : ""); return; }
+            var items = (r.Length > 1 ? r[1] : "").Split(new[] { '~' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Split('^')).Where(f => f.Length >= 3)
+                .Select(f => new RpItem { Seq = f[0], Date = "‎" + f[1], Desc = f[2] })
+                .OrderByDescending(i => i.Date).ToList();
+            RpList.ItemsSource = items;
+            RpCount.Text = items.Count == 0 ? "אין נקודות שחזור." : "‎" + items.Count + " נקודות שחזור";
+        }
+
+        async void OnRpRestore(object sender, RoutedEventArgs e)
+        {
+            var it = ((System.Windows.Controls.Button)sender).Tag as RpItem;
+            if (it == null || !Elevation.Has(Elevation.CapRestore)) return;
+            string msg = "לשחזר את המחשב לנקודה:\n" + it.Desc + "  (" + it.Date + ")\n\n" +
+                         "המחשב יופעל מחדש מיד, ושינויים בתוכנות ובהגדרות שנעשו אחרי הנקודה יאבדו. קבצים אישיים לא נמחקים.\n" +
+                         "שמור את העבודה שלך לפני שממשיכים.\n\nלהמשיך?";
+            if (MessageBox.Show(this, msg, "שחזור מערכת", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            ActionStatus.Text = "מתחיל שחזור...";
+            var r = (await Elevation.Send("RPRESTORE|" + it.Seq)).Split('|');
+            ActionStatus.Text = r[0] == "OK" ? r[1] : "השחזור נכשל: " + (r.Length > 1 ? r[1] : "");
+        }
+
+        void OnRestoreWizard(object sender, RoutedEventArgs e)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("rstrui.exe") { UseShellExecute = true }); }
+            catch (Exception ex) { ActionStatus.Text = ex.Message; }
         }
 
         async void OnWinTempHelper(object sender, RoutedEventArgs e)

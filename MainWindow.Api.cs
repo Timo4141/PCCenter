@@ -209,6 +209,7 @@ namespace PCCenter
                     case "/metrics":
                         if (!_cs.PromOn || Policy.DisableOutbound) return (404, new { error = "metrics endpoint is off" });
                         return (200, Ui(() => Prometheus()));
+                    case "/v1/security": return (200, SystemState.Get().Select(i => new { key = i.Key, label = i.Label, value = i.Value, level = i.Level == 0 ? "ok" : i.Level == 1 ? "warning" : i.Level == 2 ? "bad" : "info" }).ToList());
                     case "/v1/capabilities": return (200, Capabilities());
                     case "/v1/openapi.json": return (200, OpenApi());
                     case "/v1/status": return (200, Ui(() => Status()));
@@ -256,7 +257,7 @@ namespace PCCenter
                 version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3),
                 preview = App.Preview,
                 actions_enabled = _adv.ApiActions,
-                read = new[] { "GET /v1/status", "GET /v1/metrics/history?hours=24 (1-168)", "GET /v1/processes", "GET /v1/monitor", "GET /v1/network", "GET /v1/startup", "GET /v1/events/summary?days=7 (1-30)", "GET /v1/sensors", "GET /v1/openapi.json" },
+                read = new[] { "GET /v1/status", "GET /v1/metrics/history?hours=24 (1-168)", "GET /v1/processes", "GET /v1/monitor", "GET /v1/network", "GET /v1/startup", "GET /v1/events/summary?days=7 (1-30)", "GET /v1/sensors", "GET /v1/security", "GET /v1/openapi.json" },
                 actions = new[] { "POST /v1/actions/open-tab {\"tab\":\"<tab name>\"}", "POST /v1/actions/widget {\"on\":true|false}" },
                 not_available = "no deletion, cleanup, elevation, restore points, startup changes, passwords or file contents"
             };
@@ -282,6 +283,7 @@ namespace PCCenter
                     ["/v1/network"] = get("Adapters with link speed and byte counters"),
                     ["/v1/startup"] = get("Startup items (names, enabled)"),
                     ["/v1/events/summary"] = get("Windows event log summary, query days=1..30"),
+                    ["/v1/security"] = get("Secure Boot, TPM, BitLocker, firewall, UAC, Defender, pending reboot, Windows build"),
                     ["/v1/sensors"] = get("Hardware sensors (only when the elevated helper is running)"),
                     ["/v1/actions/open-tab"] = post("Open an app tab (needs actions enabled)"),
                     ["/v1/actions/widget"] = post("Show/hide widget (needs actions enabled)")

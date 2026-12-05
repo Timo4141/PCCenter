@@ -50,6 +50,7 @@ namespace PCCenter
                 startup_items_enabled = startup, startup_items_disabled = startupOff,
                 policy_active = Policy.Any,
                 policy = new { Policy.DisableApi, Policy.ApiReadOnly, Policy.DisableWidget, Policy.DisableUpdateCheck, Policy.DisableOutbound, Policy.DisableElevation, Policy.DisableSettingsExport },
+                security = SystemState.Get().Select(i => new { key = i.Key, value = i.Value, level = i.Level == 0 ? "ok" : i.Level == 1 ? "warning" : i.Level == 2 ? "bad" : "info" }).ToList(),
                 events_summary_7d = events
             };
         }

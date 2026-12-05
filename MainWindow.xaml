@@ -57,6 +57,13 @@
                 </StackPanel>
             </Border>
         </UniformGrid>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,8,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="אבטחה ומצב מערכת" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <WrapPanel x:Name="SysStatePanel"/>
+                <TextBlock x:Name="SysStateNote" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" Text="נקרא בלי הרשאות מנהל. אדום או צהוב מצביעים על הגדרה שכדאי לבדוק."/>
+            </StackPanel>
+        </Border>
         <UniformGrid Columns="3" Margin="14,6,14,10">
             <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14,10">
                 <StackPanel>

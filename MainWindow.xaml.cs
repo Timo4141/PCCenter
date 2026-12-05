@@ -64,6 +64,7 @@ namespace PCCenter
             InitAdvanced();
             InitMaintenance();
             InitHistory();
+            InitSystemState();
             InitWidget();
             InitApi();
             InitConnectors();

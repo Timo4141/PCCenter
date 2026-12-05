@@ -97,11 +97,14 @@ namespace PCCenter
     /// <summary>Read-only scan: Windows Update (WUA search) and software updates (winget). Nothing is installed here.</summary>
     public static class UpdateScan
     {
-        public static UpdResult Run()
+        public static UpdResult Run(Action<int, int, string> progress = null)
         {
             var r = new UpdResult { When = DateTime.Now };
+            progress?.Invoke(0, 45, "Checking Windows Update");
             try { r.Items.AddRange(ScanWindows()); } catch (Exception ex) { r.WinError = WinErr(ex); }
-            try { string err; var apps = ScanWinget(out err); if (err == null) MarkLeftovers(apps); r.Items.AddRange(apps); r.AppError = err ?? ""; } catch (Exception ex) { r.AppError = ex.Message; }
+            progress?.Invoke(45, 75, "Checking app updates");
+            try { string err; var apps = ScanWinget(out err); progress?.Invoke(75, 95, "Looking for old leftover versions"); if (err == null) MarkLeftovers(apps); r.Items.AddRange(apps); r.AppError = err ?? ""; } catch (Exception ex) { r.AppError = ex.Message; }
+            progress?.Invoke(95, 99, "Sorting results");
             r.Items = r.Items.OrderBy(i => i.Importance).ThenBy(i => i.Kind == "app" ? 1 : 0).ThenBy(i => i.Title).ToList();
             return r;
         }

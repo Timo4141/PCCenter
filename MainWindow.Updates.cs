@@ -81,16 +81,23 @@ namespace PCCenter
         {
             if (_updScanning) return;
             _updScanning = true; UpdScanBtn.IsEnabled = false;
-            UpdStatus.Text = "Scanning Windows and app updates (up to a minute)...";
+            // The percentage is an estimate: each phase fills smoothly toward its ceiling and jumps ahead when the phase really ends.
+            double pct = 0, ceil = 45; string step = "Starting";
+            Action show = () => { UpdScanBtn.Content = "Scanning… " + (int)pct + "%"; UpdStatus.Text = step + "… " + (int)pct + "% (up to a minute)"; };
+            show();
+            var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            tick.Tick += (s, e) => { if (pct < ceil - 0.5) pct += Math.Max(0.15, (ceil - 0.5 - pct) * 0.035); show(); };
+            tick.Start();
             try
             {
-                var r = await Task.Run(() => UpdateScan.Run());
+                var r = await Task.Run(() => UpdateScan.Run((floor, top, name) => Dispatcher.BeginInvoke(new Action(() => { pct = Math.Max(pct, floor); ceil = top; step = name; show(); }))));
+                tick.Stop(); pct = 100; show(); await Task.Delay(600);
                 _updRes = r; UpdateStore.SaveCache(r);
                 _upd.LastScanDay = DateTime.Now.Date; UpdateStore.SaveSettings(_upd);
                 RenderUpdates();
             }
             catch (Exception ex) { UpdStatus.Text = "Scan failed: " + ex.Message; }
-            finally { _updScanning = false; UpdScanBtn.IsEnabled = true; }
+            finally { tick.Stop(); _updScanning = false; UpdScanBtn.IsEnabled = true; UpdScanBtn.Content = "Scan now"; }
         }
 
         void RenderUpdates()

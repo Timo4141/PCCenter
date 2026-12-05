@@ -126,7 +126,8 @@ namespace PCCenter
             string su = Uri.EscapeDataString("בדיקת תקלה - PC Center");
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://mail.google.com/mail/?view=cm&fs=1&su=" + su) { UseShellExecute = true });
             RevealZip();
-            DiagStatus.Text = "נפתחה כתיבת מייל ב-Gmail ותיקיית הקובץ. גרור את ה-ZIP לחלון המייל ושלח בעצמך.";
+            try { Clipboard.SetText(_diagZip); } catch { }
+            DiagStatus.Text = "נפתחה כתיבת מייל ב-Gmail ותיקיית הקובץ. ב-Gmail לחץ על סמל הצירוף (אטב) ובחר את הקובץ. נתיב הקובץ הועתק ללוח, אפשר להדביק אותו בחלון הבחירה. גרירה ישירה עלולה להיכשל בדפדפן.";
         }
 
         void OnDiagMailto(object sender, RoutedEventArgs e)
@@ -136,7 +137,8 @@ namespace PCCenter
             {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mailto:?subject=" + Uri.EscapeDataString("בדיקת תקלה - PC Center")) { UseShellExecute = true });
                 RevealZip();
-                DiagStatus.Text = "נפתחה כתיבת מייל ותיקיית הקובץ. גרור את ה-ZIP למייל ושלח בעצמך.";
+                try { Clipboard.SetText(_diagZip); } catch { }
+                DiagStatus.Text = "נפתחה כתיבת מייל ותיקיית הקובץ. צרף את הקובץ דרך כפתור הצירוף במייל (נתיב הקובץ הועתק ללוח) ושלח בעצמך.";
             }
             catch (Exception ex) { DiagStatus.Text = "לא נמצאה תוכנת מייל: " + ex.Message; }
         }

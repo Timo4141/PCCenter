@@ -71,11 +71,19 @@ namespace PCCenter
 
         void RevealZip() { try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + _diagZip + "\""); } catch { } }
 
-        void OnDiagFolder(object sender, RoutedEventArgs e) { if (_diagZip != null) RevealZip(); }
+        void OnDiagFolder(object sender, RoutedEventArgs e) { if (ZipReady()) RevealZip(); }
+
+        bool ZipReady()
+        {
+            if (_diagZip != null && File.Exists(_diagZip)) return true;
+            DiagStatus.Text = "קובץ החבילה כבר לא קיים (נמחק או הועבר). צור חבילה חדשה בלחיצה על \"בדוק\".";
+            DiagActions.Visibility = Visibility.Collapsed;
+            return false;
+        }
 
         void OnDiagClaude(object sender, RoutedEventArgs e)
         {
-            if (_diagZip == null || !ConfirmDiag("Claude (או AI אחר)")) return;
+            if (!ZipReady() || !ConfirmDiag("Claude (או AI אחר)")) return;
             try
             {
                 var c = new StringCollection(); c.Add(_diagZip);
@@ -96,7 +104,7 @@ namespace PCCenter
 
         void OnDiagOutlook(object sender, RoutedEventArgs e)
         {
-            if (_diagZip == null || !ConfirmDiag("Outlook")) return;
+            if (!ZipReady() || !ConfirmDiag("Outlook")) return;
             try
             {
                 var t = Type.GetTypeFromProgID("Outlook.Application");
@@ -114,7 +122,7 @@ namespace PCCenter
 
         void OnDiagGmail(object sender, RoutedEventArgs e)
         {
-            if (_diagZip == null || !ConfirmDiag("Gmail")) return;
+            if (!ZipReady() || !ConfirmDiag("Gmail")) return;
             string su = Uri.EscapeDataString("בדיקת תקלה - PC Center");
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://mail.google.com/mail/?view=cm&fs=1&su=" + su) { UseShellExecute = true });
             RevealZip();
@@ -123,7 +131,7 @@ namespace PCCenter
 
         void OnDiagMailto(object sender, RoutedEventArgs e)
         {
-            if (_diagZip == null || !ConfirmDiag("תוכנת המייל")) return;
+            if (!ZipReady() || !ConfirmDiag("תוכנת המייל")) return;
             try
             {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mailto:?subject=" + Uri.EscapeDataString("בדיקת תקלה - PC Center")) { UseShellExecute = true });

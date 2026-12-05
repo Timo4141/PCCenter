@@ -202,6 +202,7 @@ namespace PCCenter
             string o = RunPs("Get-ComputerRestorePoint | ForEach-Object { $_.SequenceNumber.ToString() + '^' + [Management.ManagementDateTimeConverter]::ToDateTime($_.CreationTime).ToString('yyyy-MM-dd HH:mm') + '^' + $_.Description }", out err);
             var rows = o.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                         .Select(l => l.Replace("|", " ").Replace("~", " ")).Where(l => l.Split('^').Length >= 3);
+            if (!rows.Any() && !string.IsNullOrWhiteSpace(err)) return "ERR|" + err.Trim().Split('\n')[0];
             return "OK|" + string.Join("~", rows);
         }
 
@@ -219,7 +220,7 @@ namespace PCCenter
             var psi = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
-                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Checkpoint-Computer -Description 'PC Center' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop\"",
+                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Checkpoint-Computer -Description 'PC Center' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningAction Stop\"",
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true
             };
             using (var pr = Process.Start(psi))
@@ -228,6 +229,8 @@ namespace PCCenter
                 pr.WaitForExit(180000);
                 if (pr.ExitCode == 0 && string.IsNullOrWhiteSpace(err)) return "OK|נקודת שחזור נוצרה.";
                 string first = (err ?? "").Trim().Split('\n')[0];
+                if (first.Contains("WarningPreference") || first.Contains("1440")) return "ERR|THROTTLE";
+                if (first.IndexOf("disabled", StringComparison.OrdinalIgnoreCase) >= 0 || first.Contains("הושבת")) return "ERR|DISABLED";
                 return "ERR|" + (string.IsNullOrWhiteSpace(first) ? "נכשל" : first);
             }
         }

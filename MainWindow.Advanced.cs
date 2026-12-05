@@ -111,7 +111,18 @@ namespace PCCenter
             if (MessageBox.Show(this, "ליצור נקודת שחזור של ווינדוס עכשיו?\nווינדוס מאפשרת בדרך כלל נקודה אחת ל-24 שעות.", "נקודת שחזור", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             ActionStatus.Text = "יוצר נקודת שחזור (עד כמה דקות)...";
             var r = (await Elevation.Send("RESTORE")).Split('|');
-            ActionStatus.Text = r[0] == "OK" ? r[1] : "לא נוצרה: " + (r.Length > 1 ? r[1] : "");
+            string why = r.Length > 1 ? r[1] : "";
+            if (r[0] == "OK") ActionStatus.Text = r[1];
+            else if (why == "THROTTLE")
+            {
+                await LoadRestorePoints();
+                var last = (RpList.ItemsSource as List<RpItem>)?.FirstOrDefault();
+                ActionStatus.Text = "לא נוצרה נקודה חדשה: ווינדוס מאפשרת רק נקודת שחזור אחת בכל 24 שעות, וכבר נוצרה אחת" +
+                    (last != null ? " (" + last.Desc + ", " + last.Date + ")" : "") + ". אפשר לנסות שוב מחר, או להשתמש בנקודה הקיימת ברשימה.";
+            }
+            else if (why == "DISABLED")
+                ActionStatus.Text = "הגנת המערכת כבויה בכונן C:, ולכן אי אפשר ליצור נקודות שחזור. אפשר להפעיל אותה בהגדרות ווינדוס תחת 'הגנת מערכת'.";
+            else ActionStatus.Text = "ווינדוס לא יצרה נקודת שחזור. נסה שוב מאוחר יותר.";
             if (r[0] == "OK") await LoadRestorePoints();
         }
 

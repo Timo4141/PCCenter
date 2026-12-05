@@ -71,7 +71,7 @@ namespace PCCenter
 
         void RevealZip()
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.GetDirectoryName(_diagZip)) { UseShellExecute = true }); }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + Path.GetDirectoryName(_diagZip) + "\"") { UseShellExecute = false }); DiagStatus.Text += "  (התיקייה: " + Path.GetDirectoryName(_diagZip) + ")"; }
             catch (Exception ex) { DiagStatus.Text = "לא הצלחתי לפתוח את התיקייה: " + ex.Message; }
         }
 

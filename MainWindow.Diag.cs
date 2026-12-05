@@ -124,10 +124,22 @@ namespace PCCenter
         {
             if (!ZipReady() || !ConfirmDiag("Gmail")) return;
             string su = Uri.EscapeDataString("בדיקת תקלה - PC Center");
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://mail.google.com/mail/?view=cm&fs=1&su=" + su) { UseShellExecute = true });
+            string body = Uri.EscapeDataString(BundleText(1200));
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://mail.google.com/mail/?view=cm&fs=1&su=" + su + "&body=" + body) { UseShellExecute = true });
+            try { Clipboard.SetText(BundleText(100000)); } catch { }
             RevealZip();
-            try { Clipboard.SetText(_diagZip); } catch { }
-            DiagStatus.Text = "נפתחה כתיבת מייל ב-Gmail ותיקיית הקובץ. ב-Gmail לחץ על סמל הצירוף (אטב) ובחר את הקובץ. נתיב הקובץ הועתק ללוח, אפשר להדביק אותו בחלון הבחירה. גרירה ישירה עלולה להיכשל בדפדפן.";
+            DiagStatus.Text = "נפתחה כתיבת מייל ב-Gmail עם תקציר הבדיקה בגוף ההודעה (הטקסט המלא הועתק ללוח, אפשר להדביק). אין צורך לצרף קובץ. שלח בעצמך.";
+        }
+
+        // Report text as plain mail body: works without any attachment (attaching by drag fails in some browsers).
+        string BundleText(int max)
+        {
+            var sb = new System.Text.StringBuilder();
+            using (var z = ZipFile.OpenRead(_diagZip))
+                foreach (var en in z.Entries)
+                    using (var r = new StreamReader(en.Open())) { sb.AppendLine("== " + en.Name + " =="); sb.AppendLine(r.ReadToEnd()); }
+            string s = sb.ToString();
+            return s.Length > max ? s.Substring(0, max) + "\n[...קוצר, המלא בחבילה]" : s;
         }
 
         void OnDiagMailto(object sender, RoutedEventArgs e)
@@ -135,10 +147,10 @@ namespace PCCenter
             if (!ZipReady() || !ConfirmDiag("תוכנת המייל")) return;
             try
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mailto:?subject=" + Uri.EscapeDataString("בדיקת תקלה - PC Center")) { UseShellExecute = true });
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("mailto:?subject=" + Uri.EscapeDataString("בדיקת תקלה - PC Center") + "&body=" + Uri.EscapeDataString(BundleText(1200))) { UseShellExecute = true });
+                try { Clipboard.SetText(BundleText(100000)); } catch { }
                 RevealZip();
-                try { Clipboard.SetText(_diagZip); } catch { }
-                DiagStatus.Text = "נפתחה כתיבת מייל ותיקיית הקובץ. צרף את הקובץ דרך כפתור הצירוף במייל (נתיב הקובץ הועתק ללוח) ושלח בעצמך.";
+                DiagStatus.Text = "נפתחה כתיבת מייל עם תקציר הבדיקה בגוף ההודעה (הטקסט המלא בלוח). אין צורך לצרף קובץ. שלח בעצמך.";
             }
             catch (Exception ex) { DiagStatus.Text = "לא נמצאה תוכנת מייל: " + ex.Message; }
         }

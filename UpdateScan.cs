@@ -271,6 +271,27 @@ namespace PCCenter
             return n;
         }
 
+        /// <summary>Windows 11 "Administrator protection" (TypeOfAdminApproval = 2): some installers refuse to run elevated under it.</summary>
+        public static bool AdminProtection()
+        {
+            try { using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Lsa")) return (k?.GetValue("TypeOfAdminApproval") as int?) == 2; } catch { return false; }
+        }
+
+        /// <summary>Runs winget upgrade for one package as the normal user. The installer asks for elevation itself only if it needs it.</summary>
+        public static (uint code, string tail) UpgradeApp(string id)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) return (1, "מזהה תוכנה לא תקין");
+            var psi = new ProcessStartInfo("winget", "upgrade --id " + id + " --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+            using (var p = Process.Start(psi))
+            {
+                var o = p.StandardOutput.ReadToEndAsync();
+                if (!p.WaitForExit(1800000)) { try { p.Kill(); } catch { } return (1, "ההתקנה לא הסתיימה בזמן"); }
+                var last = o.Result.Replace("\r", "\n").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 3 && !l.All(ch => "-\\|/ █▒".Contains(ch))).LastOrDefault() ?? "";
+                return ((uint)p.ExitCode, last.Length > 160 ? last.Substring(0, 160) : last);
+            }
+        }
+
         // ---------- winget ----------
         static readonly string[] Internet = { "chrome", "firefox", "edge", "brave", "opera", "zoom", "teams", "java", "adobe", "acrobat", "reader", "thunderbird", "tor", "7-zip", "winrar", "putty", "openssl", "node", "python", "git" };
 

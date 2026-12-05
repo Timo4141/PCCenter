@@ -169,14 +169,9 @@ namespace PCCenter
                 {
                     var a = apps[n];
                     InstStatus.Text = "מעדכן תוכנה " + LRM + (n + 1) + "/" + apps.Count + ": " + a.Title + "...";
-                    var r = (await Elevation.Send("APPUPGRADE|" + a.Id)).Split(new[] { '|' }, 4);
-                    bool ok = false; string note;
-                    if (r[0] == "OK" && r.Length > 2 && uint.TryParse(r[1], out var rc))
-                    {
-                        ok = rc == 0 || rc == 0x8A15002B;
-                        note = ok ? "" : "קוד 0x" + rc.ToString("X8") + (r.Length > 3 && r[3] != "" ? ": " + r[3] : "");
-                    }
-                    else note = r.Length > 1 ? r[1] : "נכשל";
+                    var (rc, tail) = await Task.Run(() => UpdateScan.UpgradeApp(a.Id));
+                    bool ok = rc == 0 || rc == 0x8A15002B;
+                    string note = ok ? "" : "קוד 0x" + rc.ToString("X8") + (tail != "" ? ": " + tail : "");
                     rec.Items.Add(new InstItem { Key = UKey(a), Title = a.Title, Kind = "app", Ok = ok, Note = note });
                 }
 
@@ -186,7 +181,8 @@ namespace PCCenter
                 int okCount = rec.Items.Count(i => i.Ok);
                 var bad = rec.Items.Where(i => !i.Ok).ToList();
                 InstStatus.Text = "הסתיים: " + LRM + okCount + " מתוך " + LRM + rec.Items.Count + " הותקנו" + (rec.RpMade ? " (נשמרה נקודת שחזור)" : "") + "." +
-                                  (bad.Count > 0 ? "\nלא הותקנו: " + string.Join("; ", bad.Select(b => b.Title + (b.Note != "" ? " (" + b.Note + ")" : ""))) : "");
+                                  (bad.Count > 0 ? "\nלא הותקנו: " + string.Join("; ", bad.Select(b => b.Title + (b.Note != "" ? " (" + b.Note + ")" : ""))) : "") +
+                                  (bad.Any(b => b.Kind == "app") && UpdateScan.AdminProtection() ? "\nבמחשב מופעלת 'הגנת מנהל' (Administrator protection) של Windows 11, וחלק מהמתקינים לא תומכים בה. אפשר לעדכן אותם ידנית, או לכבות אותה בהגדרות Windows תחת פרטיות ואבטחה." : "");
 
                 await RunUpdateScan();
                 if (rec.Reboot)

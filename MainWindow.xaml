@@ -110,6 +110,20 @@
                 </StackPanel>
             </Border>
         </UniformGrid>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14,10">
+            <StackPanel>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                        <Button Content="24 שעות" Tag="24" Click="OnHistRange" Padding="10,3" Margin="0,0,6,0"/>
+                        <Button Content="7 ימים" Tag="168" Click="OnHistRange" Padding="10,3"/>
+                    </StackPanel>
+                    <TextBlock Text="היסטוריית עומס" FontWeight="SemiBold"/>
+                </DockPanel>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" Margin="0,4,0,6"><Run Text="■" Foreground="#4CC38A"/><Run Text=" מעבד   "/><Run Text="■" Foreground="#5AA9F0"/><Run Text=" זיכרון (0-100%)"/></TextBlock>
+                <Border Height="150" Background="#11000000" CornerRadius="6" FlowDirection="LeftToRight"><Canvas x:Name="HistCanvas" ClipToBounds="True"/></Border>
+                <TextBlock x:Name="HistInfo" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
         </StackPanel></ScrollViewer>
         </TabItem>
         <TabItem Header="חומרה">         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>

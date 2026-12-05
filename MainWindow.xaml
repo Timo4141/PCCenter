@@ -821,13 +821,6 @@
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
             <StackPanel>
-                <TextBlock Text="Home Assistant" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <TextBlock Text="חיבור שמאפשר לכפתורי המצבים לשנות גם את התאורה. הטוקן נשמר מוצפן בחשבון המשתמש בלבד." Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                <Button Content="חיבור HA" Padding="14,6" HorizontalAlignment="Left" Click="OnHa"/>
-            </StackPanel>
-        </Border>
-        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
-            <StackPanel>
                 <TextBlock Text="אודות" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <Button Content="אודות PC Center" Padding="14,6" HorizontalAlignment="Left" Click="OnAbout"/>
             </StackPanel>
@@ -930,6 +923,13 @@
                     <Button Content="העתק הוראות חיבור (בלי טוקן)" Padding="14,6" Margin="0,0,8,6" Click="OnApiCopyHelp"/>
                 </WrapPanel>
                 <TextBlock Text="מי שמחזיק בטוקן יכול לקרוא את המידע שה-API מציג. אל תשתף אותו." Foreground="#E7B24C" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="חיבור: Home Assistant (בית חכם)" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock Text="חיבור שמאפשר לכפתורי המצבים לשנות גם את התאורה. הטוקן נשמר מוצפן בחשבון המשתמש בלבד." Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Button Content="חיבור HA" Padding="14,6" HorizontalAlignment="Left" Click="OnHa"/>
             </StackPanel>
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">

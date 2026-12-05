@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+
+namespace PCCenter
+{
+    public partial class MainWindow
+    {
+        DispatcherTimer _elevTimer;
+        string _elevSuffix = "";
+
+        void InitAdvanced()
+        {
+            _elevTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _elevTimer.Tick += async (s, e) =>
+            {
+                if (Elevation.Active && DateTime.Now >= Elevation.Expires)
+                {
+                    await Elevation.Stop();
+                    ElevStatus.Text = "ההרשאות המורחבות פגו ונסגרו אוטומטית.";
+                }
+                UpdateElevUi();
+            };
+            Closed += async (s, e) => { await Elevation.Stop(); };
+            UpdateElevUi();
+        }
+
+        int ElevMinutes()
+        {
+            int m;
+            if (!int.TryParse(ElevMin.Text.Trim(), out m)) m = 60;
+            return Math.Max(5, Math.Min(480, m));
+        }
+
+        async void OnElevate(object sender, RoutedEventArgs e)
+        {
+            var caps = new List<string>();
+            if (CapStartup.IsChecked == true) caps.Add(Elevation.CapStartup);
+            if (CapRestore.IsChecked == true) caps.Add(Elevation.CapRestore);
+            if (CapWinTemp.IsChecked == true) caps.Add(Elevation.CapWinTemp);
+            if (caps.Count == 0) { ElevStatus.Text = "סמן לפחות יכולת אחת."; return; }
+            await StartElevation(caps, false);
+        }
+
+        async void OnSuper(object sender, RoutedEventArgs e)
+        {
+            string msg = "מצב SUPER POWER מפעיל את כל היכולות בבת אחת למשך " + ElevMinutes() + " דקות, ואחר כך נסגר לבד.\n\n" +
+                         "בזמן הזה כל פעולה שהתוכנה מבקשת רצה עם הרשאות מנהל. החלון יסומן במסגרת אדומה.\n\nלהמשיך? יופיע חלון אישור של ווינדוס (UAC).";
+            if (MessageBox.Show(this, msg, "SUPER POWER", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            await StartElevation(Elevation.AllCaps.ToList(), true);
+        }
+
+        async System.Threading.Tasks.Task StartElevation(List<string> caps, bool super)
+        {
+            BtnElev.IsEnabled = false; BtnSuper.IsEnabled = false;
+            ElevStatus.Text = "ממתין לאישור בחלון UAC...";
+            string err = await Elevation.Start(caps, ElevMinutes(), super);
+            ElevStatus.Text = err ?? (super ? "SUPER POWER פעיל." : "הרשאות מורחבות פעילות.");
+            _elevTimer.Start();
+            UpdateElevUi();
+        }
+
+        async void OnElevStop(object sender, RoutedEventArgs e)
+        {
+            await Elevation.Stop();
+            ElevStatus.Text = "ההרשאות המורחבות בוטלו.";
+            UpdateElevUi();
+        }
+
+        void OnPulseChanged(object sender, RoutedEventArgs e) { UpdateElevUi(); }
+
+        void UpdateElevUi()
+        {
+            bool on = Elevation.Active, sup = on && Elevation.Super;
+            BtnElev.IsEnabled = !on; BtnSuper.IsEnabled = !on; BtnElevStop.IsEnabled = on;
+            ElevMin.IsEnabled = !on; CapStartup.IsEnabled = !on; CapRestore.IsEnabled = !on; CapWinTemp.IsEnabled = !on;
+
+            if (on)
+            {
+                var left = Elevation.Expires - DateTime.Now; if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+                ElevBannerText.Text = (sup ? "⚡ SUPER POWER פעיל" : "הרשאות מורחבות פעילות") + " · נסגר בעוד \u200E" + (int)left.TotalMinutes + ":" + left.Seconds.ToString("00") + " דקות";
+                ElevBanner.Visibility = Visibility.Visible;
+                ElevBanner.Background = sup ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4A, 0x14, 0x17)) : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2A, 0x21, 0x13));
+            }
+            else ElevBanner.Visibility = Visibility.Collapsed;
+
+            SuperFrame.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;
+            if (sup && SuperPulse.IsChecked == true)
+                SuperFrame.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.3, TimeSpan.FromSeconds(2)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+            else { SuperFrame.BeginAnimation(OpacityProperty, null); SuperFrame.Opacity = 1; }
+
+            string suffix = sup ? " - ⚡ SUPER POWER" : on ? " - הרשאות מורחבות" : "";
+            if (suffix != _elevSuffix)
+            {
+                if (_elevSuffix != "" && Title.EndsWith(_elevSuffix)) Title = Title.Substring(0, Title.Length - _elevSuffix.Length);
+                Title += suffix; _elevSuffix = suffix;
+                App.TrayText?.Invoke(sup ? "PC Center - SUPER POWER" : on ? "PC Center - הרשאות מורחבות" : "PC Center");
+            }
+            if (!on) _elevTimer.Stop();
+        }
+
+        // ---------- actions that need the helper ----------
+
+        async void OnRestorePoint(object sender, RoutedEventArgs e)
+        {
+            if (!Elevation.Has(Elevation.CapRestore)) { ActionStatus.Text = "צריך להרחיב הרשאות עם 'נקודת שחזור' מסומנת (או SUPER POWER)."; return; }
+            if (MessageBox.Show(this, "ליצור נקודת שחזור של ווינדוס עכשיו?\nווינדוס מאפשרת בדרך כלל נקודה אחת ל-24 שעות.", "נקודת שחזור", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            ActionStatus.Text = "יוצר נקודת שחזור (עד כמה דקות)...";
+            var r = (await Elevation.Send("RESTORE")).Split('|');
+            ActionStatus.Text = r[0] == "OK" ? r[1] : "לא נוצרה: " + (r.Length > 1 ? r[1] : "");
+        }
+
+        async void OnWinTempHelper(object sender, RoutedEventArgs e)
+        {
+            if (!Elevation.Has(Elevation.CapWinTemp)) { ActionStatus.Text = "צריך להרחיב הרשאות עם 'Windows Temp' מסומן (או SUPER POWER)."; return; }
+            if (MessageBox.Show(this, "למחוק לצמיתות קבצים זמניים ישנים (מעל שעה) מ-C:\\Windows\\Temp?\nקבצים שבשימוש יידלגו.", "ניקוי Windows Temp", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            ActionStatus.Text = "מנקה...";
+            var r = (await Elevation.Send("WINTEMP")).Split('|');
+            ActionStatus.Text = r[0] == "OK" ? "נוקו " + FmtSize(long.Parse(r[1])) + (r[2] != "0" ? ". \u200E" + r[2] + " קבצים דולגו." : ".") : "נכשל: " + (r.Length > 1 ? r[1] : "");
+        }
+    }
+}

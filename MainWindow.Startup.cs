@@ -19,7 +19,13 @@ namespace PCCenter
             StartupCount.Text = "‎" + items.Count + " תוכנות מופעלות עם ווינדוס" + (bad > 0 ? " · ‎" + bad + " עם קובץ חסר" : "");
         }
 
-        void OnStartupToggle(object sender, RoutedEventArgs e)
+        static string StartupCmd(string op, StartupItem it, bool enabled)
+        {
+            return "STARTUP|" + op + "|" + (enabled ? "1" : "0") + "|" + (it.IsFolder ? "" : it.RunSubKey) + "|" +
+                   Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(it.Name)) + "|" + (it.IsFolder ? "1" : "0");
+        }
+
+        async void OnStartupToggle(object sender, RoutedEventArgs e)
         {
             var cb = (CheckBox)sender;
             var it = cb.DataContext as StartupItem;
@@ -27,7 +33,13 @@ namespace PCCenter
             bool want = cb.IsChecked == true;
             try
             {
-                StartupManager.SetEnabled(it, want);
+                if (it.NeedsAdmin && !Elevation.IsAdmin())
+                {
+                    if (!Elevation.Has(Elevation.CapStartup)) throw new UnauthorizedAccessException();
+                    var r = (await Elevation.Send(StartupCmd("toggle", it, want))).Split('|');
+                    if (r[0] != "OK") throw new Exception(r.Length > 1 ? r[1] : "נכשל");
+                }
+                else StartupManager.SetEnabled(it, want);
                 it.Enabled = want;
                 StartupStatus.Text = (want ? "הופעל: " : "כובה: ") + it.Name + " (ייכנס לתוקף בהפעלה הבאה של ווינדוס).";
             }
@@ -35,12 +47,12 @@ namespace PCCenter
             {
                 cb.IsChecked = !want;
                 StartupStatus.Text = it.NeedsAdmin
-                    ? "שינוי של פריט מערכת דורש הרשאות מנהל. הפעל את התוכנה כמנהל או השתמש בלשונית 'מתקדם' בהמשך."
+                    ? "שינוי של פריט מערכת דורש הרשאות מנהל. הרחב הרשאות בלשונית 'מתקדם' (יכולת ניהול הפעלה)."
                     : "לא הצלחתי לשנות: " + ex.Message;
             }
         }
 
-        void OnStartupDelete(object sender, RoutedEventArgs e)
+        async void OnStartupDelete(object sender, RoutedEventArgs e)
         {
             var it = ((Button)sender).Tag as StartupItem;
             if (it == null) return;
@@ -49,14 +61,22 @@ namespace PCCenter
             if (MessageBox.Show(this, msg, "מחיקה מהפעלה", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             try
             {
-                string backup = StartupManager.Delete(it);
+                string backup;
+                if (it.NeedsAdmin && !Elevation.IsAdmin())
+                {
+                    if (!Elevation.Has(Elevation.CapStartup)) throw new UnauthorizedAccessException();
+                    var r = (await Elevation.Send(StartupCmd("delete", it, false))).Split('|');
+                    if (r[0] != "OK") throw new Exception(r.Length > 1 ? r[1] : "נכשל");
+                    backup = r.Length > 1 ? r[1] : "";
+                }
+                else backup = StartupManager.Delete(it);
                 RefreshStartup();
                 StartupStatus.Text = "נמחק: " + it.Name + ". גיבוי: " + backup;
             }
             catch (Exception ex)
             {
                 StartupStatus.Text = it.NeedsAdmin
-                    ? "מחיקה של פריט מערכת דורשת הרשאות מנהל."
+                    ? "מחיקה של פריט מערכת דורשת הרשאות מנהל. הרחב הרשאות בלשונית 'מתקדם'."
                     : "לא הצלחתי למחוק: " + ex.Message;
             }
         }

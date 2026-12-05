@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace PCCenter
+{
+    /// <summary>
+    /// Manual, temporary privilege extension. The normal app never runs elevated. One UAC prompt starts a
+    /// restricted helper (this same exe with --helper) that only understands a few fixed commands over a
+    /// named pipe, accepts only the parent app, and exits by itself at expiry or when the app closes.
+    /// </summary>
+    public static class Elevation
+    {
+        public const string CapStartup = "startup-hklm", CapRestore = "restore-point", CapWinTemp = "wintemp";
+        public static readonly string[] AllCaps = { CapStartup, CapRestore, CapWinTemp };
+
+        public static bool Active, Super;
+        public static DateTime Expires;
+        public static HashSet<string> Caps = new HashSet<string>();
+
+        static Process _proc;
+        static NamedPipeClientStream _pipe;
+        static StreamReader _r;
+        static StreamWriter _w;
+        static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
+
+        public static bool Has(string cap) { return Active && Caps.Contains(cap); }
+
+        public static bool IsAdmin()
+        {
+            try { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); }
+            catch { return false; }
+        }
+
+        // ---------------- client side (normal app) ----------------
+
+        /// <summary>Returns null on success, otherwise a Hebrew error text.</summary>
+        public static async Task<string> Start(IEnumerable<string> caps, int minutes, bool super)
+        {
+            if (Active) return "הרשאות מורחבות כבר פעילות.";
+            var list = caps.Where(c => AllCaps.Contains(c)).Distinct().ToList();
+            if (list.Count == 0) return "לא נבחרה אף יכולת.";
+            string pipe = "PCCenter.h." + Guid.NewGuid().ToString("N");
+            var exp = DateTime.UtcNow.AddMinutes(minutes);
+            string sid = WindowsIdentity.GetCurrent().User.Value;
+            var psi = new ProcessStartInfo
+            {
+                FileName = Environment.ProcessPath,
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden,
+                Arguments = "--helper " + pipe + " " + Process.GetCurrentProcess().Id + " " + sid + " " + exp.Ticks + " " + string.Join(",", list)
+            };
+            try { _proc = Process.Start(psi); }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { return "בוטל: לא אושר בחלון ההרשאות (UAC)."; }
+            catch (Exception ex) { return "לא הצלחתי להפעיל: " + ex.Message; }
+
+            try
+            {
+                _pipe = new NamedPipeClientStream(".", pipe, PipeDirection.InOut);
+                await Task.Run(() => _pipe.Connect(20000));
+                _r = new StreamReader(_pipe, Encoding.UTF8);
+                _w = new StreamWriter(_pipe, new UTF8Encoding(false)) { AutoFlush = true };
+                string resp = await Task.Run(() => { _w.WriteLine("PING"); return _r.ReadLine(); });
+                if (resp != "OK") throw new Exception("תשובה לא צפויה");
+            }
+            catch (Exception ex) { Cleanup(); return "החיבור לתהליך ההרשאות נכשל: " + ex.Message; }
+
+            Active = true; Super = super; Expires = exp.ToLocalTime(); Caps = new HashSet<string>(list);
+            return null;
+        }
+
+        public static async Task<string> Send(string cmd)
+        {
+            if (!Active) return "ERR|ההרשאות לא פעילות.";
+            await Gate.WaitAsync();
+            try
+            {
+                return await Task.Run(() =>
+                {
+                    try { _w.WriteLine(cmd); return _r.ReadLine() ?? "ERR|תהליך ההרשאות נסגר."; }
+                    catch (Exception ex) { return "ERR|" + ex.Message; }
+                });
+            }
+            finally { Gate.Release(); }
+        }
+
+        public static async Task Stop()
+        {
+            if (!Active) { Cleanup(); return; }
+            try { await Send("QUIT"); } catch { }
+            Cleanup();
+        }
+
+        static void Cleanup()
+        {
+            Active = false; Super = false; Caps = new HashSet<string>();
+            try { _pipe?.Dispose(); } catch { }
+            _pipe = null; _r = null; _w = null;
+        }
+
+        // ---------------- helper side (elevated) ----------------
+
+        [DllImport("kernel32.dll")]
+        static extern bool GetNamedPipeClientProcessId(IntPtr pipe, out uint clientPid);
+
+        public static void RunHelper(string[] a)
+        {
+            try
+            {
+                if (a.Length < 6 || !IsAdmin()) return;
+                string pipe = a[1];
+                if (!Regex.IsMatch(pipe, "^PCCenter\\.h\\.[0-9a-f]{32}$")) return;
+                int ppid = int.Parse(a[2]);
+                var sid = new SecurityIdentifier(a[3]);
+                var exp = new DateTime(long.Parse(a[4]), DateTimeKind.Utc);
+                var caps = new HashSet<string>(a[5].Split(',').Where(c => AllCaps.Contains(c)));
+
+                var sec = new PipeSecurity();
+                sec.AddAccessRule(new PipeAccessRule(sid, PipeAccessRights.ReadWrite, System.Security.AccessControl.AccessControlType.Allow));
+                using (var server = NamedPipeServerStreamAcl.Create(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.None, 0, 0, sec))
+                {
+                    new Thread(() =>
+                    {
+                        while (true)
+                        {
+                            Thread.Sleep(1000);
+                            bool gone;
+                            try { gone = Process.GetProcessById(ppid).HasExited; } catch { gone = true; }
+                            if (DateTime.UtcNow > exp || gone) Environment.Exit(0);
+                        }
+                    }) { IsBackground = true }.Start();
+
+                    server.WaitForConnection();
+                    uint cpid;
+                    if (!GetNamedPipeClientProcessId(server.SafePipeHandle.DangerousGetHandle(), out cpid) || cpid != (uint)ppid) return;   // only the app that started us
+
+                    using (var r = new StreamReader(server, Encoding.UTF8))
+                    using (var w = new StreamWriter(server, new UTF8Encoding(false)) { AutoFlush = true })
+                    {
+                        string line;
+                        while ((line = r.ReadLine()) != null)
+                        {
+                            if (line == "QUIT") { w.WriteLine("OK"); break; }
+                            string resp;
+                            try { resp = Handle(line, caps); } catch (Exception ex) { resp = "ERR|" + ex.Message; }
+                            w.WriteLine(resp.Replace("\r", " ").Replace("\n", " "));
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        static string Handle(string line, HashSet<string> caps)
+        {
+            var p = line.Split('|');
+            switch (p[0])
+            {
+                case "PING": return "OK";
+                case "RESTORE": return caps.Contains(CapRestore) ? Restore() : "ERR|היכולת לא אושרה";
+                case "WINTEMP": return caps.Contains(CapWinTemp) ? WinTemp() : "ERR|היכולת לא אושרה";
+                case "STARTUP": return caps.Contains(CapStartup) && p.Length == 6 ? StartupOp(p) : "ERR|היכולת לא אושרה";
+            }
+            return "ERR|פקודה לא מוכרת";
+        }
+
+        static string Restore()
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Checkpoint-Computer -Description 'PC Center' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop\"",
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true
+            };
+            using (var pr = Process.Start(psi))
+            {
+                string err = pr.StandardError.ReadToEnd();
+                pr.WaitForExit(180000);
+                if (pr.ExitCode == 0 && string.IsNullOrWhiteSpace(err)) return "OK|נקודת שחזור נוצרה.";
+                string first = (err ?? "").Trim().Split('\n')[0];
+                return "ERR|" + (string.IsNullOrWhiteSpace(first) ? "נכשל" : first);
+            }
+        }
+
+        static string WinTemp()
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
+            long freed = 0; int fail = 0;
+            var cutoff = DateTime.Now.AddHours(-1);
+            var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var fi in new DirectoryInfo(dir).EnumerateFiles("*", opts))
+            {
+                try { if (fi.LastWriteTime > cutoff) continue; long l = fi.Length; fi.Delete(); freed += l; } catch { fail++; }
+            }
+            return "OK|" + freed + "|" + fail;
+        }
+
+        static string StartupOp(string[] p)
+        {
+            // STARTUP|toggle/delete|enabled(0/1)|runKey|base64 name|isFolder(0/1)
+            string name = Encoding.UTF8.GetString(Convert.FromBase64String(p[4]));
+            bool folder = p[5] == "1";
+            var it = StartupManager.List().FirstOrDefault(i => i.Hive == Microsoft.Win32.RegistryHive.LocalMachine && i.IsFolder == folder && i.Name == name && (folder || i.RunSubKey == p[3]));
+            if (it == null) return "ERR|הפריט לא נמצא";
+            if (p[1] == "toggle") { StartupManager.SetEnabled(it, p[2] == "1"); return "OK"; }
+            if (p[1] == "delete") return "OK|" + StartupManager.Delete(it);
+            return "ERR|פקודה לא מוכרת";
+        }
+    }
+}

@@ -771,11 +771,50 @@
         </Border>
         </StackPanel></ScrollViewer>
         </TabItem>
+        <TabItem Header="מתקדם">         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <Border x:Name="ElevBanner" Visibility="Collapsed" CornerRadius="10" Margin="18,14,18,0" Padding="14,10" BorderBrush="#E5484D" BorderThickness="1">
+            <TextBlock x:Name="ElevBannerText" Foreground="#FFB4B6" FontWeight="SemiBold"/>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="הרחבת הרשאות" FontSize="15" FontWeight="SemiBold"/>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,8"
+                           Text="התוכנה עצמה לא רצה כמנהל. לחיצה אחת מפעילה תהליך עזר מוגבל (אישור UAC אחד) שמבצע רק את הפעולות שבחרת, ונסגר לבד בתום הזמן או כשסוגרים את התוכנה. אין הרשאות קבועות."/>
+                <CheckBox x:Name="CapStartup" Content="ניהול הפעלה של כל המשתמשים (הפעלה/כיבוי/מחיקה של פריטי מערכת)" Foreground="{StaticResource Fg}" Margin="0,3"/>
+                <CheckBox x:Name="CapRestore" Content="יצירת נקודת שחזור" Foreground="{StaticResource Fg}" Margin="0,3"/>
+                <CheckBox x:Name="CapWinTemp" Content="ניקוי C:\Windows\Temp" Foreground="{StaticResource Fg}" Margin="0,3"/>
+                <DockPanel LastChildFill="False" Margin="0,10,0,0">
+                    <TextBlock DockPanel.Dock="Left" Text="משך (דקות):" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                    <TextBox x:Name="ElevMin" DockPanel.Dock="Left" Text="60" Width="50" Height="28" Margin="8,0,0,0" VerticalContentAlignment="Center" FlowDirection="LeftToRight"/>
+                </DockPanel>
+                <WrapPanel Margin="0,10,0,0">
+                    <Button x:Name="BtnElev" Content="הרחב הרשאות" Padding="14,6" Margin="0,0,8,6" Click="OnElevate" BorderBrush="#4CC38A"/>
+                    <Button x:Name="BtnSuper" Content="⚡ SUPER POWER (הכל)" Padding="14,6" Margin="0,0,8,6" Click="OnSuper" BorderBrush="#E5484D"/>
+                    <Button x:Name="BtnElevStop" Content="בטל הרשאות" Padding="14,6" Margin="0,0,8,6" Click="OnElevStop" IsEnabled="False"/>
+                </WrapPanel>
+                <CheckBox x:Name="SuperPulse" Content="הבהוב איטי של המסגרת האדומה ב-SUPER POWER" Foreground="{StaticResource Dim}" Checked="OnPulseChanged" Unchecked="OnPulseChanged" Margin="0,2,0,0"/>
+                <TextBlock x:Name="ElevStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Text="לא פעיל."/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
+            <StackPanel>
+                <TextBlock Text="פעולות" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <WrapPanel>
+                    <Button Content="צור נקודת שחזור" Padding="14,6" Margin="0,0,8,6" Click="OnRestorePoint"/>
+                    <Button Content="נקה Windows Temp" Padding="14,6" Margin="0,0,8,6" Click="OnWinTempHelper"/>
+                </WrapPanel>
+                <TextBlock x:Name="ActionStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="הפעולות פעילות רק כשההרשאה המתאימה הורחבה למעלה. ניהול הפעלה של פריטי מערכת נעשה בלשונית 'הפעלה'."/>
+            </StackPanel>
+        </Border>
+        </StackPanel></ScrollViewer>
+        </TabItem>
         </TabControl>
 
         <Border Grid.Row="2" Padding="18,6,18,10">
             <TextBlock x:Name="VersionText" Foreground="{StaticResource Dim}" FontSize="11"
                        HorizontalAlignment="Center" FlowDirection="LeftToRight"/>
         </Border>
+        <Border x:Name="SuperFrame" Grid.RowSpan="3" BorderBrush="#E5484D" BorderThickness="3" IsHitTestVisible="False" Visibility="Collapsed"/>
     </Grid>
 </Window>

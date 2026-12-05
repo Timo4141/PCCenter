@@ -13,6 +13,8 @@ namespace PCCenter
         public static bool Preview;
         /// <summary>Shows a Windows balloon notification from the tray icon (null in preview, where there is no tray).</summary>
         public static Action<string, string> NotifyHook;
+        /// <summary>Updates the tray tooltip (null in preview).</summary>
+        public static Action<string> TrayText;
 
         Mutex _mutex;
         EventWaitHandle _showSignal;
@@ -22,6 +24,13 @@ namespace PCCenter
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            if (e.Args.Length > 0 && e.Args[0] == "--helper")
+            {
+                Elevation.RunHelper(e.Args);      // elevated helper: no window, no tray, no single-instance lock
+                Environment.Exit(0);
+                return;
+            }
 
             Preview = Array.IndexOf(e.Args, "--preview") >= 0;
             string id = Preview ? "PCCenter.Preview" : "PCCenter";
@@ -79,6 +88,7 @@ namespace PCCenter
                 ContextMenuStrip = menu
             };
             _tray.MouseClick += (s, a) => { if (a.Button == Forms.MouseButtons.Left) ShowWindow(); };
+            TrayText = t => _tray.Text = t.Length > 60 ? t.Substring(0, 60) : t;
             NotifyHook = (title, text) => _tray.ShowBalloonTip(6000, title, text, Forms.ToolTipIcon.Warning);
         }
 

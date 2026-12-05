@@ -74,6 +74,7 @@ namespace PCCenter
             InitMaintenance();
             InitHistory();
             InitWidget();
+            InitApi();
             RenderBig();
             RefreshMode();
             _timer.Tick += async (s, e) => await Tick();

@@ -23,6 +23,8 @@ namespace PCCenter
         public double WidgetLeft { get; set; } = -1;
         public double WidgetTop { get; set; } = -1;
         public bool WidgetWide { get; set; } = true;
+        public bool ApiOn { get; set; }
+        public bool ApiActions { get; set; }
     }
 
     public partial class MainWindow
@@ -162,6 +164,12 @@ namespace PCCenter
                         string target = Path.Combine(DataDir, App.Preview && en.Name.EndsWith(".json") ? en.Name.Replace(".json", "-preview.json") : en.Name);
                         en.ExtractToFile(target, true); n++;
                     }
+                try   // an imported file must never switch the API on by itself
+                {
+                    var a = JsonSerializer.Deserialize<AdvSettings>(File.ReadAllText(AdvFile));
+                    if (a != null && (a.ApiOn || a.ApiActions)) { a.ApiOn = false; a.ApiActions = false; File.WriteAllText(AdvFile, JsonSerializer.Serialize(a)); }
+                }
+                catch { }
                 BackupStatus.Text = n == 0 ? "בקובץ לא נמצאו הגדרות מתאימות." : "יובאו ‎" + n + " קבצים. פתח את התוכנה מחדש כדי שייכנסו לתוקף.";
             }
             catch (Exception ex) { BackupStatus.Text = "הייבוא נכשל: " + ex.Message; }

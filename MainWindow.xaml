@@ -912,6 +912,28 @@
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
             <StackPanel>
+                <TextBlock Text="API מקומי לכלי AI" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Dim}" Text="מאפשר לכלי AI במחשב הזה (למשל Claude Code) לקבל מידע חי על המחשב. כבוי כברירת מחדל. מאזין רק בכתובת 127.0.0.1, כל בקשה דורשת טוקן סודי, ואין חשיפה לרשת."/>
+                <CheckBox x:Name="ApiOn" Content="הפעל API (קריאת מידע)" Foreground="{StaticResource Fg}" Margin="0,10,0,0" Checked="OnApiOn" Unchecked="OnApiOn"/>
+                <CheckBox x:Name="ApiActions" Content="אפשר גם פעולות: החלפת מצב מחשב, פתיחת לשונית, ווידג׳ט (בלי מחיקה או הרשאות מנהל)" Foreground="{StaticResource Fg}" Margin="0,6,0,0" Checked="OnApiActions" Unchecked="OnApiActions"/>
+                <TextBlock x:Name="ApiStatus" Text="כבוי" Foreground="{StaticResource Dim}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                <DockPanel Margin="0,10,0,0">
+                    <TextBlock Text="טוקן: " VerticalAlignment="Center"/>
+                    <CheckBox x:Name="ApiShowToken" Content="הצג" DockPanel.Dock="Left" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Checked="OnApiShow" Unchecked="OnApiShow"/>
+                    <TextBlock x:Name="ApiTokenText" FlowDirection="LeftToRight" FontFamily="Consolas" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+                <WrapPanel Margin="0,8,0,0">
+                    <Button Content="העתק טוקן" Padding="14,6" Margin="0,0,8,6" Click="OnApiCopyToken"/>
+                    <Button Content="מי מחובר ל-API" Padding="14,6" Margin="0,0,8,6" Click="OnApiClients"/>
+                    <Button Content="צור טוקן חדש" Padding="14,6" Margin="0,0,8,6" Click="OnApiNewToken"/>
+                    <Button Content="הגדר טוקן משלי" Padding="14,6" Margin="0,0,8,6" Click="OnApiSetToken"/>
+                    <Button Content="העתק הוראות חיבור (בלי טוקן)" Padding="14,6" Margin="0,0,8,6" Click="OnApiCopyHelp"/>
+                </WrapPanel>
+                <TextBlock Text="מי שמחזיק בטוקן יכול לקרוא את המידע שה-API מציג. אל תשתף אותו." Foreground="#E7B24C" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
                 <TextBlock Text="גיבוי הגדרות" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <WrapPanel>
                     <Button Content="ייצא הגדרות" Padding="14,6" Margin="0,0,8,6" Click="OnBackupExport"/>

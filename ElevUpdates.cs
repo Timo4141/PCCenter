@@ -104,7 +104,7 @@ namespace PCCenter
                         {
                             if (s == null) { skip++; continue; }
                             string v = parent == U ? s.GetValue("UninstallString") as string : s.GetValue("") as string;
-                            orphan = !string.IsNullOrEmpty(v) && StartupManager.IsMissing(StartupManager.ExtractExe(v));
+                            orphan = !string.IsNullOrEmpty(v) && MainWindow.SurelyMissing(v, StartupManager.ExtractExe(v));
                         }
                         if (!orphan) { skip++; continue; }
                         pk.DeleteSubKeyTree(leaf, false); ok++;

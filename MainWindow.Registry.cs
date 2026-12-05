@@ -42,6 +42,21 @@ namespace PCCenter
         void OnRegSelAll(object sender, RoutedEventArgs e) { foreach (var r in _regRows) r.Selected = true; RegList.ItemsSource = null; RegList.ItemsSource = _regRows; }
         void OnRegSelNone(object sender, RoutedEventArgs e) { foreach (var r in _regRows) r.Selected = false; RegList.ItemsSource = null; RegList.ItemsSource = _regRows; }
 
+        /// <summary>True when the entry is surely orphaned. Guards against false positives: unquoted paths with spaces, protected system folders.</summary>
+        internal static bool SurelyMissing(string raw, string exe)
+        {
+            try
+            {
+                string whole = (raw ?? "").Trim().Trim('"');
+                if (whole.Length > 0 && (File.Exists(whole) || Directory.Exists(whole))) return false;   // e.g. an unquoted path that contains spaces
+                string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows), pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                foreach (var guard in new[] { Path.Combine(win, "SystemApps"), Path.Combine(pf, "WindowsApps"), Path.Combine(win, "System32"), Path.Combine(win, "SysWOW64") })
+                    if ((exe ?? "").StartsWith(guard, StringComparison.OrdinalIgnoreCase) || whole.StartsWith(guard, StringComparison.OrdinalIgnoreCase)) return false;   // protected, cannot be judged from user mode
+                return StartupManager.IsMissing(exe);
+            }
+            catch { return false; }
+        }
+
         static List<RegRow> ScanRegistry()
         {
             var rows = new List<RegRow>();
@@ -67,7 +82,7 @@ namespace PCCenter
                                     string name = s.GetValue("DisplayName") as string;
                                     if (string.IsNullOrEmpty(un) || string.IsNullOrEmpty(name)) continue;
                                     string exe = StartupManager.ExtractExe(un);
-                                    if (StartupManager.IsMissing(exe))
+                                    if (SurelyMissing(un, exe))
                                     {
                                         bool hk = u.Item1 == RegistryHive.LocalMachine;
                                         rows.Add(new RegRow { Kind = "Uninstalled app", Key = RegUninstall + "\\" + sn, Detail = name + " - " + exe, Hklm = hk, View = u.Item3, Selected = !hk });
@@ -94,7 +109,7 @@ namespace PCCenter
                                     string p = s.GetValue("") as string;
                                     if (string.IsNullOrEmpty(p)) continue;
                                     string exe = StartupManager.ExtractExe(p);
-                                    if (StartupManager.IsMissing(exe))
+                                    if (SurelyMissing(p, exe))
                                         rows.Add(new RegRow { Kind = "App path", Key = RegAppPaths + "\\" + sn, Detail = exe, Hklm = true, View = 64, Selected = false });
                                 }
                             }

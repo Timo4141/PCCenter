@@ -419,10 +419,160 @@
                         <TextBlock Text="כתובת (IP או שם)" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,0,3"/>
                         <TextBox x:Name="MonHost" Height="30" FontSize="13" VerticalContentAlignment="Center" FlowDirection="LeftToRight" Margin="0,0,8,0"/>
                     </StackPanel>
-                    <Button Grid.Column="2" Content="הוסף" Padding="18,4" VerticalAlignment="Bottom" Height="30" Click="OnMonAdd" BorderBrush="{StaticResource Accent}"/>
+                    <Button Grid.Column="2" Content="הוסף" Padding="18,4" VerticalAlignment="Bottom" Height="30" Click="OnMonAdd" BorderBrush="#4CC38A"/>
                 </Grid>
                 <TextBlock x:Name="MonHint" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
                            Text="הרשימה נשמרת במחשב. כשמכשיר לא עונה 3 בדיקות ברצף תופיע התראה, וגם כשהוא חוזר."/>
+            </StackPanel>
+        </Border>
+        </StackPanel></ScrollViewer>
+        </TabItem>
+        <TabItem Header="סריקה">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8" LastChildFill="False">
+                    <TextBlock Text="סריקת הרשת המקומית" FontSize="15" FontWeight="SemiBold"/>
+                    <Button x:Name="BtnScan" DockPanel.Dock="Left" Content="סרוק עכשיו" Padding="14,4" Click="OnScan" BorderBrush="#4CC38A"/>
+                </DockPanel>
+                <ProgressBar x:Name="ScanBar" Style="{StaticResource Meter}" Foreground="#4CC38A" Visibility="Collapsed" Margin="0,0,0,8"/>
+                <TextBlock x:Name="ScanStatus" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap"
+                           Text="הסריקה בודקת עד 254 כתובות ברשת שלך ומציגה את המכשירים שעונים. נמשכת כחצי דקה."/>
+                <Grid Margin="0,10,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="120"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="כתובת" Foreground="{StaticResource Dim}" FontSize="11"/>
+                    <TextBlock Grid.Column="1" Text="שם" Foreground="{StaticResource Dim}" FontSize="11"/>
+                    <TextBlock Grid.Column="2" Text="כתובת MAC" Foreground="{StaticResource Dim}" FontSize="11"/>
+                </Grid>
+                <ItemsControl x:Name="ScanList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#1D2029" CornerRadius="8" Padding="0,7" Margin="0,2">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="120"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Ip}" FlowDirection="LeftToRight" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Mac}" FlowDirection="LeftToRight" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,0,24,0"/>
+                                    <Button Grid.Column="3" Content="הוסף לניטור" Tag="{Binding}" Click="OnScanAdd" Padding="8,3" Margin="0,0,6,0" HorizontalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+        </StackPanel></ScrollViewer>
+        </TabItem>
+        <TabItem Header="כלים">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="בדיקת ping לכתובת" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <DockPanel LastChildFill="True">
+                    <Button x:Name="BtnPingOnce" DockPanel.Dock="Left" Content="בדוק" Padding="18,4" Height="30" Margin="8,0,0,0" Click="OnPingOnce" BorderBrush="#4CC38A"/>
+                    <TextBox x:Name="PingHostBox" Height="30" FontSize="13" VerticalContentAlignment="Center" FlowDirection="LeftToRight"/>
+                </DockPanel>
+                <TextBlock x:Name="PingOut" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="הכנס IP או שם (למשל 192.168.1.20 או google.com). נשלחות 4 בדיקות."/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="חיבור SSH / Telnet / Serial" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <Button x:Name="BtnTypeSsh" Tag="ssh" Click="OnConnType" Padding="14,5" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal"><Ellipse x:Name="SshDot" Width="8" Height="8" Margin="0,0,7,0"/><TextBlock Text="SSH"/></StackPanel>
+                    </Button>
+                    <Button x:Name="BtnTypeTelnet" Tag="telnet" Click="OnConnType" Padding="14,5" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal"><Ellipse x:Name="TelnetDot" Width="8" Height="8" Margin="0,0,7,0"/><TextBlock Text="Telnet"/></StackPanel>
+                    </Button>
+                    <Button x:Name="BtnTypeSerial" Tag="serial" Click="OnConnType" Padding="14,5" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal"><Ellipse x:Name="SerialDot" Width="8" Height="8" Margin="0,0,7,0"/><TextBlock Text="Serial"/></StackPanel>
+                    </Button>
+                    <Button x:Name="BtnInstallPutty" Content="התקן PuTTY" Padding="12,5" Margin="8,0,0,0" Click="OnInstallPutty" Visibility="Collapsed"/>
+                    <Button x:Name="BtnEnableTelnet" Content="הפעל Telnet של ווינדוס" Padding="12,5" Margin="8,0,0,0" Click="OnEnableTelnet" Visibility="Collapsed"/>
+                </StackPanel>
+                <Grid x:Name="NetFields">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="1.4*"/>
+                        <ColumnDefinition Width="0.7*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="כתובת או שם מארח" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,0,3"/>
+                        <TextBox x:Name="ConnHost" Height="30" FontSize="13" VerticalContentAlignment="Center" FlowDirection="LeftToRight" Margin="0,0,8,0" TextChanged="OnConnFieldChanged"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" x:Name="UserBox">
+                        <TextBlock Text="משתמש" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,0,3"/>
+                        <TextBox x:Name="ConnUser" Height="30" FontSize="13" VerticalContentAlignment="Center" FlowDirection="LeftToRight" Margin="0,0,8,0" TextChanged="OnConnFieldChanged"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="פורט" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,0,3"/>
+                        <TextBox x:Name="ConnPort" Height="30" FontSize="13" VerticalContentAlignment="Center" FlowDirection="LeftToRight" Text="22" TextChanged="OnConnFieldChanged"/>
+                    </StackPanel>
+                </Grid>
+                <Grid x:Name="SerialFields" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="פורט COM" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,0,3"/>
+                        <TextBox x:Name="ConnCom" Height="30" FontSize="13" VerticalContentAlignment="Center" FlowDirection="LeftToRight" Margin="0,0,8,0" TextChanged="OnConnFieldChanged"/>
+                        <TextBlock x:Name="ComHint" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="מהירות (baud)" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,0,3"/>
+                        <TextBox x:Name="ConnBaud" Height="30" FontSize="13" VerticalContentAlignment="Center" FlowDirection="LeftToRight" Text="115200" TextChanged="OnConnFieldChanged"/>
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="הפקודה שתורץ" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,12,0,3"/>
+                <Border Background="#0A0B0E" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,7">
+                    <TextBlock x:Name="ConnCmd" FontFamily="Consolas" FontSize="13" Foreground="#4CC38A" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                </Border>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Content="התחבר" Padding="20,5" Margin="0,0,8,0" Click="OnConnect" BorderBrush="#4CC38A"/>
+                    <Button Content="שמור" Padding="20,5" Click="OnConnSave"/>
+                </StackPanel>
+                <TextBlock x:Name="ConnStatus" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="החיבור נפתח בחלון נפרד. הסיסמה לא נשמרת ומוקלדת בחלון החיבור עצמו."/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
+                <TextBlock Text="חיבורים שמורים" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <ItemsControl x:Name="ConnList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#1D2029" CornerRadius="8" Padding="12,8" Margin="0,2">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}"/>
+                                        <TextBlock Text="{Binding Cmd}" Foreground="{StaticResource Dim}" FontSize="11" FontFamily="Consolas" FlowDirection="LeftToRight" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="התחבר" Tag="{Binding}" Click="OnConnRowConnect" Padding="14,4" Margin="8,0,0,0" BorderBrush="#4CC38A"/>
+                                    <Button Grid.Column="2" Content="✕" Tag="{Binding}" Click="OnConnRowDelete" Padding="8,4" Margin="6,0,0,0" Background="Transparent" ToolTip="הסר מהרשימה"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Foreground="{StaticResource Dim}" FontSize="12" Margin="0,6,0,0" Text="חיבור שמרת יופיע כאן, ובפעם הבאה מתחברים בלחיצה אחת."/>
             </StackPanel>
         </Border>
         </StackPanel></ScrollViewer>
@@ -434,7 +584,7 @@
             <StackPanel>
                 <TextBlock Text="לוגים וייצוא" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
                 <WrapPanel>
-                    <Button Content="ייצא חבילת לוגים (zip)" Padding="14,6" Margin="0,0,8,6" Click="OnExportLogs" BorderBrush="{StaticResource Accent}"/>
+                    <Button Content="ייצא חבילת לוגים (zip)" Padding="14,6" Margin="0,0,8,6" Click="OnExportLogs" BorderBrush="#4CC38A"/>
                     <Button Content="פתח תיקיית לוגים של PCWatch" Padding="14,6" Margin="0,0,8,6" Click="OnOpenPcWatch"/>
                     <Button Content="פתח לוג החלפת מצבים" Padding="14,6" Margin="0,0,8,6" Click="OnOpenModeLog"/>
                 </WrapPanel>

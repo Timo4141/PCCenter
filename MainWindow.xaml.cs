@@ -67,6 +67,7 @@ namespace PCCenter
             _disk = MakeCounter("PhysicalDisk", "% Disk Time", "_Total");
 
             InitMonitor();
+            InitTools();
             RefreshMode();
             _timer.Tick += async (s, e) => await Tick();
             _timer.Start();

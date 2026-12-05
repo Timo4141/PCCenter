@@ -73,6 +73,9 @@ namespace PCCenter
             ApiTokenText.Text = ApiShowToken.IsChecked == true ? _apiToken : new string('•', 24);
             ApiActions.IsEnabled = _adv.ApiOn && !Policy.ApiReadOnly;
             ApiOn.IsEnabled = !Policy.DisableApi;
+            bool apiLive = _adv.ApiOn && !Policy.DisableApi;   // token controls only while the API is on
+            if (!apiLive && ApiShowToken.IsChecked == true) ApiShowToken.IsChecked = false;
+            ApiShowToken.IsEnabled = ApiBtnCopy.IsEnabled = ApiBtnClients.IsEnabled = ApiBtnNew.IsEnabled = ApiBtnOwn.IsEnabled = ApiBtnHelp.IsEnabled = apiLive;
             if (Policy.DisableApi) ApiStatus.Text = "כבוי. " + Policy.LockedText + ".";
             else if (Policy.ApiReadOnly && _api.Running) ApiStatus.Text += "  ·  " + Policy.LockedText + " (קריאה בלבד)";
             if (ApiShowToken.IsChecked == true && (DateTime.Now - _tokenShownAt).TotalSeconds > 60) { ApiShowToken.IsChecked = false; ApiTokenText.Text = new string((char)8226, 24); }

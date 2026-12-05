@@ -916,11 +916,11 @@
                     <TextBlock x:Name="ApiTokenText" FlowDirection="LeftToRight" FontFamily="Consolas" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </DockPanel>
                 <WrapPanel Margin="0,8,0,0">
-                    <Button Content="העתק טוקן" Padding="14,6" Margin="0,0,8,6" Click="OnApiCopyToken"/>
-                    <Button Content="מי מחובר ל-API" Padding="14,6" Margin="0,0,8,6" Click="OnApiClients"/>
-                    <Button Content="צור טוקן חדש" Padding="14,6" Margin="0,0,8,6" Click="OnApiNewToken"/>
-                    <Button Content="הגדר טוקן משלי" Padding="14,6" Margin="0,0,8,6" Click="OnApiSetToken"/>
-                    <Button Content="העתק הוראות חיבור (בלי טוקן)" Padding="14,6" Margin="0,0,8,6" Click="OnApiCopyHelp"/>
+                    <Button x:Name="ApiBtnCopy" Content="העתק טוקן" Padding="14,6" Margin="0,0,8,6" Click="OnApiCopyToken"/>
+                    <Button x:Name="ApiBtnClients" Content="מי מחובר ל-API" Padding="14,6" Margin="0,0,8,6" Click="OnApiClients"/>
+                    <Button x:Name="ApiBtnNew" Content="צור טוקן חדש" Padding="14,6" Margin="0,0,8,6" Click="OnApiNewToken"/>
+                    <Button x:Name="ApiBtnOwn" Content="הגדר טוקן משלי" Padding="14,6" Margin="0,0,8,6" Click="OnApiSetToken"/>
+                    <Button x:Name="ApiBtnHelp" Content="העתק הוראות חיבור (בלי טוקן)" Padding="14,6" Margin="0,0,8,6" Click="OnApiCopyHelp"/>
                 </WrapPanel>
                 <TextBlock Text="מי שמחזיק בטוקן יכול לקרוא את המידע שה-API מציג. אל תשתף אותו." Foreground="#E7B24C" FontSize="12" TextWrapping="Wrap"/>
             </StackPanel>

@@ -271,6 +271,14 @@ namespace PCCenter
             return n;
         }
 
+        /// <summary>Plain-language reason for a failed winget upgrade.</summary>
+        public static string FriendlyWinget(uint rc, string tail)
+        {
+            if (rc == 0x8A15008E) return "winget לא יכול לעדכן את התוכנה הזאת על גבי הקיימת, כי סוג ההתקנה של הגרסה החדשה שונה. צריך להסיר אותה ולהתקין את החדשה ידנית (גבה קודם את ההגדרות שלה)";
+            if (rc == 0x8A150010 || rc == 0x8A15010D) return "winget לא מצא התאמה לעדכון הזה";
+            return "קוד 0x" + rc.ToString("X8") + (string.IsNullOrEmpty(tail) ? "" : ": " + tail);
+        }
+
         /// <summary>Windows 11 "Administrator protection" (TypeOfAdminApproval = 2): some installers refuse to run elevated under it.</summary>
         public static bool AdminProtection()
         {

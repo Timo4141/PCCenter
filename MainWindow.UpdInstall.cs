@@ -213,13 +213,13 @@ namespace PCCenter
                     var hr2 = (await Elevation.Send("APPUPGRADE|" + a.Id)).Split(new[] { '|' }, 4);
                     uint rc = 1; string tail = hr2.Length > 1 ? hr2[1] : "";
                     if (hr2[0] == "OK" && hr2.Length > 2 && uint.TryParse(hr2[1], out var c1)) { rc = c1; tail = hr2.Length > 3 ? hr2[3] : ""; }
-                    if (!(rc == 0 || rc == 0x8A15002B))
+                    if (!(rc == 0 || rc == 0x8A15002B || rc == 0x8A15008E))     // 0x8A15008E is permanent (different installer type), a retry would not help
                     {
                         ProgSet("מנסה שוב את " + a.Title + " בלי הגבהה...", (double)_stepsDone / _stepsTotal);
                         (rc, tail) = await Task.Run(() => UpdateScan.UpgradeApp(a.Id));
                     }
                     bool ok = rc == 0 || rc == 0x8A15002B;
-                    string note = ok ? "" : "קוד 0x" + rc.ToString("X8") + (tail != "" ? ": " + tail : "");
+                    string note = ok ? "" : UpdateScan.FriendlyWinget(rc, tail);
                     rec.Items.Add(new InstItem { Key = UKey(a), Title = a.Title, Kind = "app", Ok = ok, Note = note });
                     ProgDone(1, a.Title + (ok ? " עודכן" : " נכשל"));
                     ProgLog((ok ? "✓ " : "✗ ") + a.Title + (ok || note == "" ? "" : " (" + note + ")"), ok ? Green : Red);

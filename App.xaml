@@ -190,7 +190,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="b" Padding="14,9" Margin="0,0,4,0" CornerRadius="8,8,0,0"
+                        <Border x:Name="b" Padding="8,9" Margin="0,0,2,0" CornerRadius="8,8,0,0"
                                 Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2">
                             <ContentPresenter ContentSource="Header" TextElement.Foreground="{TemplateBinding Foreground}"/>
                         </Border>

@@ -24,6 +24,7 @@ namespace PCCenter
         void InitHistory()
         {
             LoadHistory();
+            UpdateHistButtons();
             _histTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
             _histTimer.Tick += (s, e) => SampleHistory();
             _histTimer.Start();
@@ -78,7 +79,15 @@ namespace PCCenter
         void OnHistRange(object sender, RoutedEventArgs e)
         {
             _histHours = int.Parse((string)((Button)sender).Tag);
+            UpdateHistButtons();
             DrawHistory();
+        }
+
+        void UpdateHistButtons()
+        {
+            var on = new SolidColorBrush(Color.FromRgb(0x4C, 0xC3, 0x8A));
+            if (HistBtn24 != null) { HistBtn24.BorderBrush = _histHours == 24 ? on : null; HistBtn24.BorderThickness = new Thickness(_histHours == 24 ? 2 : 1); }
+            if (HistBtn168 != null) { HistBtn168.BorderBrush = _histHours == 168 ? on : null; HistBtn168.BorderThickness = new Thickness(_histHours == 168 ? 2 : 1); }
         }
 
         void DrawHistory()

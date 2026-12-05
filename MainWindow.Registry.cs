@@ -19,6 +19,7 @@ namespace PCCenter
         public int View { get; set; } = 64;
         public bool Selected { get; set; }
         public string Where { get { return Hklm ? "HKLM (shared by all users)" : "HKCU (your user)"; } }
+        public override string ToString() { return Detail ?? Key ?? Kind; }
     }
 
     /// <summary>Registry cleanup: orphaned uninstall entries and broken App Paths. Backup (.reg) first, then a restore point, then delete.</summary>

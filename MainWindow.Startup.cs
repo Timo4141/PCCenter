@@ -16,7 +16,8 @@ namespace PCCenter
             var items = StartupManager.List();
             StartupList.ItemsSource = items;
             int bad = items.Count(i => i.Missing);
-            StartupCount.Text = items.Count + " apps start with Windows" + (bad > 0 ? " · " + bad + " with a missing file" : "");
+            int on = items.Count(i => i.Enabled), off = items.Count - on;
+            StartupCount.Text = on + (on == 1 ? " app starts" : " apps start") + " with Windows" + (off > 0 ? " (" + off + " disabled)" : "") + (bad > 0 ? " · " + bad + " with a missing file" : "");
         }
 
         static string StartupCmd(string op, StartupItem it, bool enabled)

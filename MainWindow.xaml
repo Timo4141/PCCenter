@@ -88,8 +88,8 @@
             <StackPanel>
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Content="24 hours" Tag="24" Click="OnHistRange" Padding="10,3" Margin="0,0,6,0"/>
-                        <Button Content="7 days" Tag="168" Click="OnHistRange" Padding="10,3"/>
+                        <Button x:Name="HistBtn24" Content="24 hours" Tag="24" Click="OnHistRange" Padding="10,3" Margin="0,0,6,0"/>
+                        <Button x:Name="HistBtn168" Content="7 days" Tag="168" Click="OnHistRange" Padding="10,3"/>
                     </StackPanel>
                     <TextBlock Text="Load history" FontWeight="SemiBold"/>
                 </DockPanel>
@@ -326,7 +326,7 @@
                             <DataTemplate>
                                 <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,6">
                                     <DockPanel>
-                                        <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" VerticalAlignment="Top" Margin="0,2,8,0" DockPanel.Dock="Left"/>
+                                        <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" AutomationProperties.Name="{Binding Detail}" VerticalAlignment="Top" Margin="0,2,8,0" DockPanel.Dock="Left"/>
                                         <StackPanel>
                                             <TextBlock FontSize="12"><Run Text="{Binding Kind, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Where, Mode=OneWay}" Foreground="{StaticResource Dim}"/></TextBlock>
                                             <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" HorizontalAlignment="Left"/>
@@ -362,7 +362,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox Grid.Column="0" IsChecked="{Binding Enabled, Mode=OneWay}" Click="OnStartupToggle" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Enabled / Disabled"/>
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding Enabled, Mode=OneWay}" AutomationProperties.Name="{Binding Name}" Click="OnStartupToggle" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Enabled / Disabled"/>
                                     <StackPanel Grid.Column="1">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
@@ -504,7 +504,7 @@
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,12,18,6" Padding="14">
             <StackPanel>
                 <DockPanel Margin="0,0,0,8" LastChildFill="False">
-                    <TextBlock Text="Monitored devices and addresses" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="Monitored devices and addresses" FontSize="15" FontWeight="SemiBold" Margin="0,0,16,0"/>
                     <TextBlock x:Name="MonCount" DockPanel.Dock="Left" Foreground="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center"/>
                 </DockPanel>
                 <Grid Margin="0,0,0,4">
@@ -513,15 +513,15 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="150"/>
                         <ColumnDefinition Width="80"/>
-                        <ColumnDefinition Width="50"/>
+                        <ColumnDefinition Width="80"/>
                         <ColumnDefinition Width="60"/>
                         <ColumnDefinition Width="34"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="1" Text="Name" Foreground="{StaticResource Dim}" FontSize="11"/>
                     <TextBlock Grid.Column="2" Text="Last 5 minutes" Foreground="{StaticResource Dim}" FontSize="11"/>
                     <TextBlock Grid.Column="3" Text="Response" Foreground="{StaticResource Dim}" FontSize="11"/>
-                    <TextBlock Grid.Column="4" Text="Availability" Foreground="{StaticResource Dim}" FontSize="11"/>
-                    <TextBlock Grid.Column="5" Text="Alert" Foreground="{StaticResource Dim}" FontSize="11"/>
+                    <TextBlock Grid.Column="4" Text="Availability" Foreground="{StaticResource Dim}" FontSize="11" Margin="0,0,6,0"/>
+                    <TextBlock Grid.Column="5" Text="Alert" Foreground="{StaticResource Dim}" FontSize="11" HorizontalAlignment="Center"/>
                 </Grid>
                 <ItemsControl x:Name="MonList">
                     <ItemsControl.ItemTemplate>
@@ -533,7 +533,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="150"/>
                                         <ColumnDefinition Width="80"/>
-                                        <ColumnDefinition Width="50"/>
+                                        <ColumnDefinition Width="80"/>
                                         <ColumnDefinition Width="60"/>
                                         <ColumnDefinition Width="34"/>
                                     </Grid.ColumnDefinitions>
@@ -587,7 +587,7 @@
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,14,18,6" Padding="14">
             <StackPanel>
                 <DockPanel Margin="0,0,0,8" LastChildFill="False">
-                    <TextBlock Text="Local network scan" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="Local network scan" FontSize="15" FontWeight="SemiBold" Margin="0,0,16,0"/>
                     <Button x:Name="BtnScan" DockPanel.Dock="Left" Content="Scan now" Padding="14,4" Click="OnScan" BorderBrush="#4CC38A"/>
                 </DockPanel>
                 <ProgressBar x:Name="ScanBar" Style="{StaticResource Meter}" Foreground="#4CC38A" Visibility="Collapsed" Margin="0,0,0,8"/>
@@ -1040,7 +1040,7 @@
                 <TextBlock x:Name="ApiStatus" Text="Off" Foreground="{StaticResource Dim}" Margin="0,8,0,0" TextWrapping="Wrap"/>
                 <DockPanel Margin="0,10,0,0">
                     <TextBlock Text="Token: " VerticalAlignment="Center"/>
-                    <CheckBox x:Name="ApiShowToken" Content="Show" DockPanel.Dock="Left" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Checked="OnApiShow" Unchecked="OnApiShow"/>
+                    <CheckBox x:Name="ApiShowToken" Content="Show" DockPanel.Dock="Left" Margin="0,0,10,0" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Checked="OnApiShow" Unchecked="OnApiShow"/>
                     <TextBlock x:Name="ApiTokenText" FontFamily="Consolas" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </DockPanel>
                 <WrapPanel Margin="0,8,0,0">
@@ -1062,29 +1062,29 @@
                 <TextBlock Text="MQTT (Home Assistant and other smart homes)" FontWeight="SemiBold" Margin="0,12,0,4"/>
                 <CheckBox x:Name="MqttOn" Content="Send metrics to MQTT, with auto-discovery in Home Assistant" Foreground="{StaticResource Fg}" Checked="OnOutChanged" Unchecked="OnOutChanged"/>
                 <WrapPanel Margin="0,6,0,0">
-                    <TextBox x:Name="MqttHost" Width="170" Margin="0,0,6,6" ToolTip="Broker address (host)" Tag="host"/>
-                    <TextBox x:Name="MqttPort" Width="60" Margin="0,0,6,6" ToolTip="Port (1883, or 8883 with TLS)"/>
-                    <TextBox x:Name="MqttUser" Width="120" Margin="0,0,6,6" ToolTip="Username (optional)"/>
-                    <PasswordBox x:Name="MqttPass" Width="120" Margin="0,0,6,6" ToolTip="Password (stored encrypted)"/>
-                    <TextBox x:Name="MqttPrefix" Width="100" Margin="0,0,6,6" ToolTip="Topic prefix"/>
+                    <TextBox x:Name="MqttHost" Width="170" Margin="0,0,6,6" AutomationProperties.Name="Broker address (host)" ToolTip="Broker address (host)" Tag="host"/>
+                    <TextBox x:Name="MqttPort" Width="60" Margin="0,0,6,6" AutomationProperties.Name="Port (1883, or 8883 with TLS)" ToolTip="Port (1883, or 8883 with TLS)"/>
+                    <TextBox x:Name="MqttUser" Width="120" Margin="0,0,6,6" AutomationProperties.Name="Username (optional)" ToolTip="Username (optional)"/>
+                    <PasswordBox x:Name="MqttPass" Width="120" Margin="0,0,6,6" AutomationProperties.Name="Password (stored encrypted)" ToolTip="Password (stored encrypted)"/>
+                    <TextBox x:Name="MqttPrefix" Width="100" Margin="0,0,6,6" AutomationProperties.Name="Topic prefix" ToolTip="Topic prefix"/>
                     <CheckBox x:Name="MqttTls" Content="TLS" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Margin="0,0,6,6"/>
                 </WrapPanel>
 
                 <TextBlock Text="Webhook (signed JSON)" FontWeight="SemiBold" Margin="0,10,0,4"/>
                 <CheckBox x:Name="WebhookOn" Content="Send metrics to a URL every few minutes, signed with HMAC-SHA256 in the X-PCCenter-Signature header" Foreground="{StaticResource Fg}" Checked="OnOutChanged" Unchecked="OnOutChanged"/>
                 <WrapPanel Margin="0,6,0,0">
-                    <TextBox x:Name="WebhookUrl" Width="320" Margin="0,0,6,6" ToolTip="https://... (http is allowed only for this PC or a private network)"/>
-                    <PasswordBox x:Name="WebhookSecret" Width="140" Margin="0,0,6,6" ToolTip="Signing secret (stored encrypted)"/>
-                    <TextBox x:Name="WebhookMinutes" Width="40" Margin="0,0,6,6" ToolTip="Minutes between sends"/>
+                    <TextBox x:Name="WebhookUrl" Width="320" Margin="0,0,6,6" AutomationProperties.Name="https://... (http is allowed only for this PC or a private network)" ToolTip="https://... (http is allowed only for this PC or a private network)"/>
+                    <PasswordBox x:Name="WebhookSecret" Width="140" Margin="0,0,6,6" AutomationProperties.Name="Signing secret (stored encrypted)" ToolTip="Signing secret (stored encrypted)"/>
+                    <TextBox x:Name="WebhookMinutes" Width="40" Margin="0,0,6,6" AutomationProperties.Name="Minutes between sends" ToolTip="Minutes between sends"/>
                 </WrapPanel>
 
                 <TextBlock Text="Syslog (for SIEM and monitoring systems)" FontWeight="SemiBold" Margin="0,10,0,4"/>
                 <CheckBox x:Name="SyslogOn" Content="Send Syslog messages (RFC 5424) every few minutes, and whenever a warning appears" Foreground="{StaticResource Fg}" Checked="OnOutChanged" Unchecked="OnOutChanged"/>
                 <WrapPanel Margin="0,6,0,0">
-                    <TextBox x:Name="SyslogHost" Width="170" Margin="0,0,6,6" ToolTip="Syslog server address"/>
-                    <TextBox x:Name="SyslogPort" Width="60" Margin="0,0,6,6" ToolTip="Port (514)"/>
+                    <TextBox x:Name="SyslogHost" Width="170" Margin="0,0,6,6" AutomationProperties.Name="Syslog server address" ToolTip="Syslog server address"/>
+                    <TextBox x:Name="SyslogPort" Width="60" Margin="0,0,6,6" AutomationProperties.Name="Port (514)" ToolTip="Port (514)"/>
                     <CheckBox x:Name="SyslogTcp" Content="TCP (default is UDP)" Foreground="{StaticResource Fg}" VerticalAlignment="Center" Margin="0,0,6,6"/>
-                    <TextBox x:Name="SyslogMinutes" Width="40" Margin="0,0,6,6" ToolTip="Minutes between sends"/>
+                    <TextBox x:Name="SyslogMinutes" Width="40" Margin="0,0,6,6" AutomationProperties.Name="Minutes between sends" ToolTip="Minutes between sends"/>
                 </WrapPanel>
 
                 <TextBlock Text="Prometheus" FontWeight="SemiBold" Margin="0,10,0,4"/>

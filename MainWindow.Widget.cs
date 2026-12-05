@@ -172,7 +172,7 @@ namespace PCCenter
             WidgetItemsPanel.Children.Clear();
             Action<WItem> add = it =>
             {
-                var cb = new CheckBox { Content = it.Label, Tag = it.Key, Foreground = (Brush)FindResource("Fg"), Margin = new Thickness(0, 2, 0, 0), IsChecked = _adv.WidgetItems.Contains(it.Key) };
+                var cb = new CheckBox { Content = new TextBlock { Text = it.Label, TextWrapping = TextWrapping.Wrap }, Tag = it.Key, Foreground = (Brush)FindResource("Fg"), Margin = new Thickness(0, 2, 0, 0), IsChecked = _adv.WidgetItems.Contains(it.Key) };
                 cb.Checked += OnWidgetItem; cb.Unchecked += OnWidgetItem;
                 WidgetItemsPanel.Children.Add(cb);
             };
@@ -183,7 +183,7 @@ namespace PCCenter
             {
                 foreach (var n in NetworkInterface.GetAllNetworkInterfaces().Where(IsListedNic).OrderBy(x => x.OperationalStatus != OperationalStatus.Up))
                 {
-                    add(FindWItem("nic:" + n.Id));
+                    add(FindWItem("nic:" + n.Id)); { var ncb = (CheckBox)WidgetItemsPanel.Children[WidgetItemsPanel.Children.Count - 1]; ((TextBlock)ncb.Content).Text = "Adapter: " + n.Name; ncb.ToolTip = "Adapter: " + n.Name; }
                     if (!IsRealNic(n)) { var cb = (CheckBox)WidgetItemsPanel.Children[WidgetItemsPanel.Children.Count - 1]; cb.Foreground = (Brush)FindResource("Dim"); cb.Opacity = 0.55; cb.ToolTip = "Not connected"; }
                 }
             }

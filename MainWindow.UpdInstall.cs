@@ -286,14 +286,20 @@ namespace PCCenter
         {
             var rec = _recs.FirstOrDefault(r => r.Verified >= 0);
             var pending = _recs.FirstOrDefault(r => r.Verified == -1);
-            if (pending != null) { VerifyText.Foreground = new SolidColorBrush(Amber); VerifyText.Text = "Waiting for verification (" + pending.When.ToString("dd/MM HH:mm") + (pending.Reboot ? "): a restart is required, then the check will run by itself." : ")."); return; }
+            if (pending != null) { VerifyText.Foreground = new SolidColorBrush(Amber); VerifyText.Text = "Waiting for verification (" + pending.When.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) + (pending.Reboot ? "): a restart is required, then the check will run by itself." : ")."); return; }
             if (rec == null) { VerifyText.Foreground = (Brush)FindResource("Dim"); VerifyText.Text = "No installation has been done through PC Center yet."; return; }
             var c = rec.Verified == 0 ? Green : rec.Verified == 1 ? Amber : Red;
             VerifyText.Foreground = new SolidColorBrush(c);
-            VerifyText.Text = (rec.Verified == 0 ? "✓ " : "⚠ ") + "Last verification (" + rec.When.ToString("dd/MM HH:mm") + "): " + rec.VerifyNote;
+            VerifyText.Text = (rec.Verified == 0 ? "✓ " : "⚠ ") + "Last verification (" + rec.When.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) + "): " + rec.VerifyNote;
         }
 
         // ---------- last week + rollback ----------
+
+        static string NiceHistTitle(string t)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(t ?? "", @"^[0-9A-Z]{12}-(?<n>[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)+)$");
+            return m.Success ? m.Groups["n"].Value : t;
+        }
 
         async void OnHistRefresh(object sender, RoutedEventArgs e) { await LoadHist(); }
 
@@ -302,16 +308,19 @@ namespace PCCenter
             try { _winHist = await Task.Run(() => UpdateScan.History(7)); } catch { _winHist = new List<WinHist>(); }
             HistList.Children.Clear();
             if (_winHist.Count == 0) { HistList.Children.Add(new TextBlock { Text = "No Windows updates were installed in the last week.", Foreground = (Brush)FindResource("Dim"), FontSize = 12 }); return; }
-            foreach (var h in _winHist)
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var groups = _winHist.GroupBy(x => new { T = NiceHistTitle(x.Title), M = x.When.ToString("yyyyMMddHHmm"), x.Ok, x.Kb }).ToList();
+            foreach (var grp in groups)
             {
+                var h = grp.First(); int cnt = grp.Count();
                 bool verified = _recs.Any(r => r.Verified == 0 && r.Items.Any(i => i.Ok && ((h.Uid != "" && i.Key == h.Uid) || (h.Kb != "" && i.Kb == h.Kb))));
                 var c = h.Ok ? Green : Red;
                 var g = new Grid { Margin = new Thickness(0, 5, 0, 5) };
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var sp = new StackPanel();
-                sp.Children.Add(new TextBlock { Text = h.Title, TextWrapping = TextWrapping.Wrap });
-                sp.Children.Add(new TextBlock { Text = "Installed " + h.When.ToString("dd/MM HH:mm") + " · " + (h.Ok ? "Succeeded" : "Failed") + (verified ? " · Verified ✓" : ""), Foreground = new SolidColorBrush(c), FontSize = 11 });
+                sp.Children.Add(new TextBlock { Text = grp.Key.T + (cnt > 1 ? "  ×" + cnt : ""), TextWrapping = TextWrapping.Wrap, ToolTip = h.Title });
+                sp.Children.Add(new TextBlock { Text = "Installed " + h.When.ToString("dd MMM yyyy HH:mm", inv) + " · " + (h.Ok ? "Succeeded" : "Failed") + (verified ? " · Verified ✓" : ""), Foreground = new SolidColorBrush(c), FontSize = 11 });
                 g.Children.Add(sp);
                 if (h.Ok && h.Kb != "")
                 {

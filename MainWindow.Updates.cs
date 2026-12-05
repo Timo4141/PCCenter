@@ -151,7 +151,7 @@ namespace PCCenter
             var sp = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
             Grid.SetColumn(sp, 2);
             sp.Children.Add(new TextBlock { Text = it.Title + (it.Kind == "app" ? "" : it.Kb != "" && !it.Title.Contains(it.Kb) ? "  (" + it.Kb + ")" : ""), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-            sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + it.Current + " ← " + it.Available : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
+            sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + it.Current + " → " + it.Available : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
             sp.Children.Add(new TextBlock { Text = it.Explain, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
             var acts = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             if (it.Kind == "app")

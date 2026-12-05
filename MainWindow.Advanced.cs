@@ -186,7 +186,7 @@ namespace PCCenter
 
         async void OnWinTempHelper(object sender, RoutedEventArgs e)
         {
-            if (!Elevation.Has(Elevation.CapWinTemp)) { ActionStatus.Text = "Elevate permissions with 'Windows Temp' selected (or SUPER POWER)."; return; }
+            if (!Elevation.Has(Elevation.CapWinTemp)) { ActionStatus.Text = "Elevate permissions with 'Clean C:\\Windows\\Temp' selected (or SUPER POWER)."; return; }
             if (MessageBox.Show(this, "Permanently delete old temporary files (older than 1 hour) from C:\\Windows\\Temp?\nFiles in use will be skipped.", "Clean Windows Temp", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             ActionStatus.Text = "Cleaning...";
             var r = (await Elevation.Send("WINTEMP")).Split('|');

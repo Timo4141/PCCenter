@@ -110,7 +110,7 @@ namespace PCCenter
                 }));
 
                 ScanList.ItemsSource = found.OrderBy(r => ToUInt(IPAddress.Parse(r.Ip))).ToList();
-                ScanStatus.Text = "Found " + found.Count + " devices on network " + FromUInt(net) + ". The 'Add to monitor' button adds a device to monitoring.";
+                ScanStatus.Text = "Found " + found.Count + " devices on network " + FromUInt(net) + ". The 'Monitor' button adds a device to monitoring.";
             }
             catch (Exception ex) { ScanStatus.Text = "Scan failed: " + ex.Message; }
             finally

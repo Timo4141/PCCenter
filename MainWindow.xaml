@@ -618,7 +618,7 @@
                                     <TextBlock Text="{Binding Ip}" VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="2" Text="{Binding Mac}" VerticalAlignment="Center" Foreground="{StaticResource Dim}" FontSize="12"/>
-                                    <Button Grid.Column="3" Content="Add to monitoring" Tag="{Binding}" Click="OnScanAdd" Padding="8,3" Margin="0,0,6,0" HorizontalAlignment="Center"/>
+                                    <Button Grid.Column="3" Content="Monitor" Tag="{Binding}" Click="OnScanAdd" Padding="8,3" Margin="0,0,6,0" HorizontalAlignment="Center"/>
                                 </Grid>
                             </Border>
                         </DataTemplate>

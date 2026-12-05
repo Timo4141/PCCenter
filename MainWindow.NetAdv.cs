@@ -41,7 +41,18 @@ namespace PCCenter
                     NetAdvNic.Items.Add(new ComboBoxItem { Content = n.Name + " (" + (NetAdvanced.Read(n).Ip) + ")", Tag = n.Name });
             }
             catch { }
-            int idx = 0; for (int i = 0; i < NetAdvNic.Items.Count; i++) if (((ComboBoxItem)NetAdvNic.Items[i]).Tag as string == keep) idx = i;
+            int idx = 0;
+            if (keep == null)   // first time: prefer the adapter that has a default gateway (the one actually in use)
+            {
+                try
+                {
+                    var active = NetworkInterface.GetAllNetworkInterfaces().Where(IsRealNic)
+                        .FirstOrDefault(n => n.GetIPProperties().GatewayAddresses.Any(g => g.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !g.Address.Equals(System.Net.IPAddress.Any)));
+                    if (active != null) keep = active.Name;
+                }
+                catch { }
+            }
+            for (int i = 0; i < NetAdvNic.Items.Count; i++) if (((ComboBoxItem)NetAdvNic.Items[i]).Tag as string == keep) idx = i;
             if (NetAdvNic.Items.Count > 0) NetAdvNic.SelectedIndex = idx;
         }
 

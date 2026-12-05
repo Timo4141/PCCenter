@@ -77,7 +77,7 @@ namespace PCCenter
                         using (r)
                         {
                             string msg;
-                            try { msg = r.FormatDescription() ?? ""; } catch { msg = ""; }
+                            try { msg = DiagTools.Redact(r.FormatDescription() ?? ""); } catch { msg = ""; }
                             if (msg.Length > 900) msg = msg.Substring(0, 900) + "...";
                             sb.AppendLine("[" + r.TimeCreated + "] " + r.ProviderName + " (ID " + r.Id + ")");
                             sb.AppendLine(msg.Trim());

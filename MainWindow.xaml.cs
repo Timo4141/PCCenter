@@ -212,10 +212,39 @@ namespace PCCenter
 
         // ---------- autostart ----------
 
+        static string AutoStartMarker => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCCenter", "autostart.on");
+
         static bool IsAutoStart()
         {
             using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
                 return k?.GetValue(RunName) != null;
+        }
+
+        /// <summary>If auto-start is on but points to another location (moved or reinstalled copy), repoint it to this copy. Also keeps a short start log to diagnose "did not start after restart".</summary>
+        internal static void HealAutoStartAndLog(string[] args)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true))
+                {
+                    var v = k?.GetValue(RunName) as string;
+                    string want = "\"" + Environment.ProcessPath + "\" --tray";
+                    bool wanted = File.Exists(AutoStartMarker);      // the user ticked "Start with Windows" at some point and never unticked it
+                    if (k != null && (v != null || wanted) && !string.Equals(v, want, StringComparison.OrdinalIgnoreCase)) k.SetValue(RunName, want);
+                }
+            }
+            catch { }
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCCenter");
+                Directory.CreateDirectory(dir);
+                string f = Path.Combine(dir, "startup.log");
+                var lines = File.Exists(f) ? File.ReadAllLines(f).ToList() : new List<string>();
+                double upMin = Environment.TickCount64 / 60000.0;
+                lines.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  started with [" + string.Join(" ", args) + "]  " + upMin.ToString("0") + " min after boot  autostart=" + IsAutoStart());
+                File.WriteAllLines(f, lines.Skip(Math.Max(0, lines.Count - 50)));
+            }
+            catch { }
         }
 
         void OnAutoStartChanged(object sender, RoutedEventArgs e)
@@ -225,10 +254,17 @@ namespace PCCenter
             {
                 using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true))
                 {
+                    Directory.CreateDirectory(Path.GetDirectoryName(AutoStartMarker));
                     if (AutoStart.IsChecked == true)
+                    {
                         k.SetValue(RunName, "\"" + Environment.ProcessPath + "\" --tray");
+                        File.WriteAllText(AutoStartMarker, "on");
+                    }
                     else
+                    {
                         k.DeleteValue(RunName, false);
+                        File.Delete(AutoStartMarker);
+                    }
                 }
             }
             catch (Exception ex) { MessageBox.Show(this, "Could not update auto-start: " + ex.Message, "PC Center"); }

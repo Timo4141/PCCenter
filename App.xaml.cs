@@ -59,6 +59,8 @@ namespace PCCenter
                 return;
             }
 
+            if (!Preview) PCCenter.MainWindow.HealAutoStartAndLog(e.Args);
+
             var waiter = new Thread(() =>
             {
                 while (_showSignal.WaitOne()) Dispatcher.Invoke(ShowWindow);

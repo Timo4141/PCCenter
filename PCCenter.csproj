@@ -10,7 +10,7 @@
     <AssemblyName>PCCenter</AssemblyName>
     <RootNamespace>PCCenter</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.4.4</Version>
+    <Version>1.4.5</Version>
     <Company>Andrey Gergusevich</Company>
     <Product>PC Center</Product>
     <Copyright>Andrey Gergusevich</Copyright>

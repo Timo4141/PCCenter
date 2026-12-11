@@ -227,14 +227,56 @@ namespace PCCenter
 
         RestartAdvice _advice;
 
+        bool _restartFallbackTried;
+
+        static void Blink(UIElement e, bool on)
+        {
+            if (on) e.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 0.2, TimeSpan.FromMilliseconds(700)) { AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
+            else { e.BeginAnimation(OpacityProperty, null); e.Opacity = 1; }
+        }
+
+        void ClearScheduledRestart() { _upd.RestartAt = DateTime.MinValue; _upd.RestartSetOn = DateTime.MinValue; _restartFallbackTried = false; UpdateStore.SaveSettings(_upd); }
+
         void RefreshRestartCard()
         {
             _advice = RestartAdvisor.Get(_upd);
-            RestartHead.Text = _advice.Headline;
-            RestartHead.Foreground = _advice.NeedsRestart ? new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C)) : (Brush)FindResource("Fg");
-            RestartWhy.Text = _advice.Why;
+            var now = DateTime.Now;
+            string schedNote = "";
+            bool scheduled = false;
+            if (_upd.RestartAt > DateTime.MinValue)
+            {
+                if (_advice.BootTime > _upd.RestartSetOn) ClearScheduledRestart();                       // the PC restarted since it was scheduled: done
+                else if (_upd.RestartAt > now) scheduled = true;
+                else
+                {
+                    // the time has passed and the PC did not restart: Windows lost or blocked it. Try once more with a 60 second warning.
+                    if (!_restartFallbackTried && now - _upd.RestartAt < TimeSpan.FromMinutes(30))
+                    {
+                        _restartFallbackTried = true;
+                        string e2 = RunShutdown("/r /t 60 /c \"PC Center: the scheduled restart did not run, restarting now\"");
+                        schedNote = e2 == null ? "The scheduled restart time arrived and the PC did not restart, so PC Center started it now (60 seconds)." : "";
+                    }
+                    else if (now - _upd.RestartAt >= TimeSpan.FromMinutes(30)) { schedNote = "The restart scheduled for " + _upd.RestartAt.ToString("dd/MM HH:mm") + " did not happen (an app may have blocked it). Restart now, or schedule it again."; }
+                }
+            }
+
+            RestartHead.Text = scheduled ? "A restart is scheduled for " + _upd.RestartAt.ToString("dd/MM HH:mm") : _advice.Headline;
+            RestartWhy.Text = (scheduled && _advice.Pending ? "The update that is waiting for a restart will be finished by that restart, so there is nothing else to do. " : "") + _advice.Why;
             RestartProfile.Text = _advice.Profile;
-            RestartStatus.Text = _upd.SnoozeUntil > DateTime.Now ? "Next suggestion after " + _upd.SnoozeUntil.ToString("dd/MM HH:mm") + "." : "";
+            if (scheduled) _advice.NeedsRestart = false;     // already handled: do not ask again
+
+            int level = scheduled ? Math.Min(_advice.Level, 1) : _advice.Level;
+            var col = level == 2 ? Color.FromRgb(0xE5, 0x5B, 0x5B) : level == 1 ? Color.FromRgb(0xE7, 0xB2, 0x4C) : Color.FromRgb(0x4C, 0xC3, 0x8A);
+            var br = new SolidColorBrush(col);
+            RestartDot.Foreground = br; OvRestartDot.Foreground = br;
+            RestartHead.Foreground = level == 0 ? (Brush)FindResource("Fg") : br;
+            Blink(RestartDot, level == 2); Blink(OvRestartDot, level == 2);
+            string days = _advice.UptimeText;
+            OvRestart.Text = scheduled ? days + " · restart scheduled " + _upd.RestartAt.ToString("dd/MM HH:mm")
+                           : _advice.ThresholdDays > 0 ? days + " · recommended every " + _advice.ThresholdDays + " days" : days;
+
+            RestartStatus.Text = schedNote != "" ? schedNote
+                : _upd.SnoozeUntil > now && !scheduled ? "Next suggestion after " + _upd.SnoozeUntil.ToString("dd/MM HH:mm") + "." : "";
         }
 
         void MaybePromptRestart()
@@ -281,12 +323,14 @@ namespace PCCenter
             if (!AskTime("Scheduled restart", "At what time to restart? (HH:mm; if the time has passed today, it will be tomorrow)", out var at)) return;
             int secs = (int)Math.Max(30, (at - DateTime.Now).TotalSeconds);
             string err = RunShutdown("/r /t " + secs + " /c \"PC Center: scheduled restart\"");
+            if (err == null) { _upd.RestartAt = at; _upd.RestartSetOn = DateTime.Now; _restartFallbackTried = false; UpdateStore.SaveSettings(_upd); RefreshRestartCard(); }
             RestartStatus.Text = err ?? "The PC will restart at " + at.ToString("dd/MM HH:mm") + ". Windows will show a notice beforehand. You can cancel here.";
         }
 
         void OnRestartCancel(object sender, RoutedEventArgs e)
         {
             string err = RunShutdown("/a");
+            ClearScheduledRestart(); RefreshRestartCard();
             RestartStatus.Text = err != null && err.Contains("1116") ? "No scheduled restart." : err ?? "The scheduled restart was cancelled.";
         }
 

@@ -46,6 +46,8 @@ namespace PCCenter
         public DateTime SchedAt { get; set; } = DateTime.MinValue;
         public List<string> SchedKeys { get; set; } = new List<string>();
         public HashSet<string> Hidden { get; set; } = new HashSet<string>();
+        public DateTime RestartAt { get; set; } = DateTime.MinValue;       // restart scheduled from the app (kept so the app knows about it)
+        public DateTime RestartSetOn { get; set; } = DateTime.MinValue;
     }
 
     public class InstItem { public string Key { get; set; } = ""; public string Title { get; set; } = ""; public string Kind { get; set; } = ""; public string Kb { get; set; } = ""; public int Code { get; set; } public bool Ok { get; set; } public string Note { get; set; } = ""; }
@@ -82,13 +84,22 @@ namespace PCCenter
 
         public static UpdSettings LoadSettings()
         {
-            try { if (File.Exists(SetFile)) return JsonSerializer.Deserialize<UpdSettings>(File.ReadAllText(SetFile)) ?? new UpdSettings(); } catch { }
+            try
+            {
+                if (File.Exists(SetFile))
+                {
+                    var s = JsonSerializer.Deserialize<UpdSettings>(File.ReadAllText(SetFile)) ?? new UpdSettings();
+                    s.Hidden.RemoveWhere(k => k.IndexOf(' ') >= 0);   // junk keys left by an old parsing bug (winget footer text)
+                    return s;
+                }
+            }
+            catch { }
             return new UpdSettings();
         }
         public static void SaveSettings(UpdSettings s) { try { Directory.CreateDirectory(Dir); File.WriteAllText(SetFile, JsonSerializer.Serialize(s)); } catch { } }
         public static UpdResult LoadCache()
         {
-            try { if (File.Exists(CacheFile)) { string t = File.ReadAllText(CacheFile); if (System.Text.RegularExpressions.Regex.IsMatch(t, "[֐-׿]")) return null; return JsonSerializer.Deserialize<UpdResult>(t); } } catch { }
+            try { if (File.Exists(CacheFile)) { string t = File.ReadAllText(CacheFile); if (System.Text.RegularExpressions.Regex.IsMatch(t, "[֐-׿]")) return null; var c = JsonSerializer.Deserialize<UpdResult>(t); c?.Items.RemoveAll(i => i.Kind == "app" && (i.Id ?? "").IndexOf(' ') >= 0); return c; } } catch { }
             return null;
         }
         public static void SaveCache(UpdResult r) { try { Directory.CreateDirectory(Dir); File.WriteAllText(CacheFile, JsonSerializer.Serialize(r)); } catch { } }
@@ -280,7 +291,23 @@ namespace PCCenter
         {
             if (rc == 0x8A15008E) return "winget cannot update this app over the existing one because the new version uses a different installer type. Uninstall it and install the new one manually (back up its settings first)";
             if (rc == 0x8A150010 || rc == 0x8A15010D) return "winget found no match for this update";
+            if (rc == 0x8A150052 || rc == 0x8A150003) return "the app's installer failed, usually because the app is running or Windows blocked it. Close the app and try again, or update it from inside the app";
             return "Code 0x" + rc.ToString("X8") + (string.IsNullOrEmpty(tail) ? "" : ": " + tail);
+        }
+
+        /// <summary>Specific manual steps for apps where winget updates are known to fail. Empty when there is nothing special to say.</summary>
+        public static string ManualHint(string key)
+        {
+            string id = key.StartsWith("app:") ? key.Substring(4) : key;
+            if (id.StartsWith("Git.Git", StringComparison.OrdinalIgnoreCase))
+                return "Git: open a terminal and run  git update-git-for-windows  (Git updates itself; close other Git windows and editors first). Windows blocks the installer while Git programs are running.";
+            if (id.IndexOf("PlatformTools", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Android Platform-Tools: run  adb kill-server  first (adb keeps the files in use), then try again, or download the latest zip from developer.android.com/tools/releases/platform-tools and unzip it over the old folder.";
+            if (id.StartsWith("Logitech.GHUB", StringComparison.OrdinalIgnoreCase))
+                return "Logitech G HUB: open G HUB and update from inside it (Settings, then Check for updates), or quit G HUB from the tray first and try again.";
+            if (id.StartsWith("Cryptomator", StringComparison.OrdinalIgnoreCase))
+                return "Cryptomator: lock and close your vaults and quit Cryptomator first, then try again, or use its own update notice.";
+            return "";
         }
 
         /// <summary>Windows 11 "Administrator protection" (TypeOfAdminApproval = 2): some installers refuse to run elevated under it.</summary>
@@ -355,8 +382,10 @@ namespace PCCenter
                 if (string.IsNullOrWhiteSpace(l)) break;
                 if (l.Length <= cAv || l.StartsWith("-")) continue;
                 if (Regex(l, @"^\d+ (upgrades?|packages?) available")) break;
+                if (Regex(l, @"^\d+ package\(s\)") || l.IndexOf("--include-unknown", StringComparison.OrdinalIgnoreCase) >= 0) break;   // winget footer, not an app
                 string name = Sub(l, 0, cId), id = Sub(l, cId, cVer), cur = Sub(l, cVer, cAv), av = Sub(l, cAv, cSrc > 0 ? cSrc : l.Length);
                 if (id == "" || av == "") continue;
+                if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) continue;   // real winget IDs never contain spaces
                 list.Add(new UpdItem
                 {
                     Id = id, Title = name == "" ? id : name, Kind = "app", Current = cur, Available = av,
@@ -464,7 +493,9 @@ namespace PCCenter
         public bool Pending;
         public bool FastStartup;
         public bool NeedsRestart;
-        public string Headline = "";
+        public int Level;              // 0 green (fine), 1 orange (close to the recommended time, or an update waits), 2 red (past the recommended time)
+        public DateTime BootTime;
+        public string UptimeText = ""; public string Headline = "";
         public string Why = "";
         public string Profile = "";
     }
@@ -494,7 +525,9 @@ namespace PCCenter
 
             int auto = a.Kind == "server" ? 0 : (a.Kind == "laptop" || a.Weak) ? 5 : 14;
             a.ThresholdDays = s.RestartDays > 0 ? s.RestartDays : auto;
-            string days = a.UptimeDays.ToString("0.#");
+            var up = TimeSpan.FromDays(a.UptimeDays);
+            a.UptimeText = a.UptimeDays >= 1 ? a.UptimeDays.ToString("0.#") + " days" : up.Hours > 0 ? up.Hours + " h " + up.Minutes + " min" : up.Minutes + " min";
+            string days = a.UptimeText;
 
             a.Profile = "Detected: " + (a.Kind == "laptop" ? "laptop" : a.Kind == "server" ? "server" : "desktop PC") + " · " + a.RamGb + "GB RAM · " + a.Cores + " cores" +
                         (a.Weak && a.Kind != "server" ? " (modest PC, so restarting more often is recommended)" : "") + "\n" +
@@ -503,9 +536,12 @@ namespace PCCenter
 
             bool over = a.ThresholdDays > 0 && a.UptimeDays >= a.ThresholdDays;
             a.NeedsRestart = (a.Pending || over) && a.Kind != "server";
-            if (a.Pending) a.Headline = "An update is waiting for a restart (PC on for " + days + " days)";
-            else if (over) a.Headline = "The PC has been on for " + days + " days in a row; a restart is recommended";
-            else a.Headline = "The PC has been on for " + days + " days. No restart needed right now";
+            a.BootTime = DateTime.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
+            bool near = a.ThresholdDays > 0 && a.UptimeDays >= a.ThresholdDays * 0.7;
+            a.Level = over && a.Kind != "server" ? 2 : (near || a.Pending) && a.Kind != "server" ? 1 : 0;
+            if (a.Pending) a.Headline = "An update is waiting for a restart (PC on for " + days + ")";
+            else if (over) a.Headline = "The PC has been on for " + days + " in a row; a restart is recommended";
+            else a.Headline = "The PC has been on for " + days + ". No restart needed right now";
 
             a.Why = "A restart clears memory that apps did not release and removes slowdowns, completes security update installation (until then they are not active), and resets stuck drivers and services." +
                     (a.FastStartup ? " Note: with Fast Startup, a normal shutdown does not reset the PC; only 'Restart' truly does." : "");

@@ -64,7 +64,16 @@
                 <TextBlock x:Name="SysStateNote" Foreground="{StaticResource Dim}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" Text="Read without admin rights. Red or yellow marks a setting worth checking."/>
             </StackPanel>
         </Border>
-        <UniformGrid Columns="3" Margin="14,6,14,10">
+        <UniformGrid Columns="4" Margin="14,6,14,10">
+            <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14,10">
+                <StackPanel>
+                    <TextBlock Text="Time since last restart" Foreground="{StaticResource Dim}" FontSize="12"/>
+                    <DockPanel Margin="0,2,0,0">
+                        <TextBlock x:Name="OvRestartDot" DockPanel.Dock="Left" Text="●" FontSize="14" Foreground="#4CC38A" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="OvRestart" Text="--" TextWrapping="Wrap"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
             <Border Background="{StaticResource Card}" CornerRadius="10" Margin="4" Padding="14,10">
                 <StackPanel>
                     <TextBlock Text="Network" Foreground="{StaticResource Dim}" FontSize="12"/>
@@ -855,7 +864,10 @@
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,14" Padding="14">
             <StackPanel>
                 <TextBlock Text="Restart assistant" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <TextBlock x:Name="RestartHead" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <DockPanel>
+                    <TextBlock x:Name="RestartDot" DockPanel.Dock="Left" Text="●" FontSize="16" Foreground="#4CC38A" Margin="0,0,8,0" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="RestartHead" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                </DockPanel>
                 <TextBlock x:Name="RestartWhy" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 <TextBlock x:Name="RestartProfile" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,8"/>
                 <WrapPanel>

@@ -331,16 +331,43 @@ namespace PCCenter
             try { using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Lsa")) return (k?.GetValue("TypeOfAdminApproval") as int?) == 2; } catch { return false; }
         }
 
+        /// <summary>Process names that must be closed for the upgrade to replace the app's files (they restart on their own or on next use).</summary>
+        public static string[] StopWhileUpgrading(string id)
+        {
+            if (id.Equals("Google.PlatformTools", StringComparison.OrdinalIgnoreCase)) return new[] { "adb" };
+            return new string[0];
+        }
+
+        /// <summary>Apps that update themselves in the background; winget lists their new version before they have installed it and cannot upgrade them.</summary>
+        public static bool SelfUpdating(string id)
+        {
+            return id.Equals("Microsoft.Edge", StringComparison.OrdinalIgnoreCase) || id.Equals("Microsoft.EdgeWebView2Runtime", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>Runs winget upgrade for one package as the normal user. The installer asks for elevation itself only if it needs it.</summary>
         public static (uint code, string tail) UpgradeApp(string id)
         {
             if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) return (1, "Invalid app ID");
             var psi = new ProcessStartInfo("winget", "upgrade --id " + id + " --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity")
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+            // some apps keep background processes alive that lock their own files; keep those closed while winget replaces them
+            var stopNames = StopWhileUpgrading(id);
+            var cts = new System.Threading.CancellationTokenSource();
+            if (stopNames.Length > 0)
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    while (!cts.IsCancellationRequested)
+                    {
+                        foreach (var n in stopNames) foreach (var pr in Process.GetProcessesByName(n)) { try { pr.Kill(); } catch { } finally { pr.Dispose(); } }
+                        try { System.Threading.Thread.Sleep(150); } catch { }
+                    }
+                });
             using (var p = Process.Start(psi))
             {
                 var o = p.StandardOutput.ReadToEndAsync();
-                if (!p.WaitForExit(1800000)) { try { p.Kill(); } catch { } return (1, "Installation did not finish in time"); }
+                bool fin = p.WaitForExit(1800000);
+                cts.Cancel();
+                if (!fin) { try { p.Kill(); } catch { } return (1, "Installation did not finish in time"); }
                 var last = o.Result.Replace("\r", "\n").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 3 && !l.All(ch => "-\\|/ █▒".Contains(ch))).LastOrDefault() ?? "";
                 return ((uint)p.ExitCode, last.Length > 160 ? last.Substring(0, 160) : last);
             }
@@ -401,6 +428,7 @@ namespace PCCenter
                 string name = Sub(l, 0, cId), id = Sub(l, cId, cVer), cur = Sub(l, cVer, cAv), av = Sub(l, cAv, cSrc > 0 ? cSrc : l.Length);
                 if (id == "" || av == "") continue;
                 if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) continue;   // real winget IDs never contain spaces
+                if (SelfUpdating(id)) continue;
                 string src = cSrc > 0 ? Sub(l, cSrc, l.Length) : "";
                 bool store = src.Equals("msstore", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(id, "^(9[A-Z0-9]{11}|XP[A-Z0-9]{10})$");
                 list.Add(new UpdItem

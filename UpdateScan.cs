@@ -23,6 +23,7 @@ namespace PCCenter
         public bool Reboot { get; set; }
         public string Kb { get; set; } = "";
         public long SizeMB { get; set; }
+        public bool Store { get; set; }                  // Microsoft Store app: updated by the Store, not reliably by winget
     }
 
     public class UpdResult
@@ -48,6 +49,10 @@ namespace PCCenter
         public HashSet<string> Hidden { get; set; } = new HashSet<string>();
         public DateTime RestartAt { get; set; } = DateTime.MinValue;       // restart scheduled from the app (kept so the app knows about it)
         public DateTime RestartSetOn { get; set; } = DateTime.MinValue;
+        // rows PC Center could not finish: how many times, why, and "do not offer again until" (30 days after the second failure)
+        public Dictionary<string, int> FailCount { get; set; } = new Dictionary<string, int>();
+        public Dictionary<string, string> FailNote { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, DateTime> Quiet { get; set; } = new Dictionary<string, DateTime>();
     }
 
     public class InstItem { public string Key { get; set; } = ""; public string Title { get; set; } = ""; public string Kind { get; set; } = ""; public string Kb { get; set; } = ""; public int Code { get; set; } public bool Ok { get; set; } public string Note { get; set; } = ""; }
@@ -291,6 +296,7 @@ namespace PCCenter
         {
             if (rc == 0x8A15008E) return "winget cannot update this app over the existing one because the new version uses a different installer type. Uninstall it and install the new one manually (back up its settings first)";
             if (rc == 0x8A150010 || rc == 0x8A15010D) return "winget found no match for this update";
+            if ((tail ?? "").IndexOf("80073d28", StringComparison.OrdinalIgnoreCase) >= 0) return "Windows says this package needs administrator privileges to install (it is a Microsoft Store package). Update it from the Microsoft Store: Library, then 'Get updates'";
             if (rc == 0x8A150052 || rc == 0x8A150003) return "the app's installer failed, usually because the app is running or Windows blocked it. Close the app and try again, or update it from inside the app";
             return "Code 0x" + rc.ToString("X8") + (string.IsNullOrEmpty(tail) ? "" : ": " + tail);
         }
@@ -303,6 +309,8 @@ namespace PCCenter
                 return "Git: open a terminal and run  git update-git-for-windows  (Git updates itself; close other Git windows and editors first). Windows blocks the installer while Git programs are running.";
             if (id.IndexOf("PlatformTools", StringComparison.OrdinalIgnoreCase) >= 0)
                 return "Android Platform-Tools: run  adb kill-server  first (adb keeps the files in use), then try again, or download the latest zip from developer.android.com/tools/releases/platform-tools and unzip it over the old folder.";
+            if (id.StartsWith("OpenAI.ChatGPT", StringComparison.OrdinalIgnoreCase))
+                return "ChatGPT: open the Microsoft Store, then Library, then 'Get updates' (winget cannot install this package without administrator rights).";
             if (id.StartsWith("Logitech.GHUB", StringComparison.OrdinalIgnoreCase))
                 return "Logitech G HUB: open G HUB and update from inside it (Settings, then Check for updates), or quit G HUB from the tray first and try again.";
             if (id.StartsWith("Cryptomator", StringComparison.OrdinalIgnoreCase))
@@ -386,11 +394,14 @@ namespace PCCenter
                 string name = Sub(l, 0, cId), id = Sub(l, cId, cVer), cur = Sub(l, cVer, cAv), av = Sub(l, cAv, cSrc > 0 ? cSrc : l.Length);
                 if (id == "" || av == "") continue;
                 if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$")) continue;   // real winget IDs never contain spaces
+                string src = cSrc > 0 ? Sub(l, cSrc, l.Length) : "";
+                bool store = src.Equals("msstore", StringComparison.OrdinalIgnoreCase) || System.Text.RegularExpressions.Regex.IsMatch(id, "^(9[A-Z0-9]{11}|XP[A-Z0-9]{10})$");
                 list.Add(new UpdItem
                 {
-                    Id = id, Title = name == "" ? id : name, Kind = "app", Current = cur, Available = av,
+                    Id = id, Title = name == "" ? id : name, Kind = "app", Current = cur, Available = av, Store = store,
                     Importance = Internet.Any(k => Has(name + " " + id, k)) ? 1 : 2,
-                    Explain = ExplainApp(name == "" ? id : name, id, cur, av)
+                    Explain = store ? "Microsoft Store app: the Store updates it. Open the Store, then Library, then 'Get updates'. Version goes from " + cur + " to " + av + "."
+                                    : ExplainApp(name == "" ? id : name, id, cur, av)
                 });
             }
             return list;

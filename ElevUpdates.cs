@@ -169,6 +169,42 @@ namespace PCCenter
         }
 
 
+        [System.Runtime.InteropServices.DllImport("msi.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern int MsiQueryProductState(string product);
+
+        /// <summary>Windows Installer state of a product code: -1 unknown (not installed), 5 installed, other values = broken/advertised.</summary>
+        public static int MsiState(string guid) { try { return MsiQueryProductState(guid); } catch { return 5; } }
+
+        /// <summary>MSIORPHAN|guid|name|version. Removes ONE HKLM Uninstall key (64 or 32 bit view) that is a stale leftover: the key name is a product GUID,
+        /// the name and version match, the uninstaller is msiexec, and Windows Installer says the product is not installed. Reply: OK|removed or ERR|reason.</summary>
+        static string MsiOrphanDel(string guid, string name, string ver)
+        {
+            if (!Regex.IsMatch(guid, @"^\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$")) return "ERR|Invalid product code";
+            if (name.Length == 0 || ver.Length == 0) return "ERR|Missing name or version";
+            if (MsiState(guid) != -1) return "ERR|Windows Installer reports this product as installed";
+            int removed = 0;
+            foreach (var view in new[] { Microsoft.Win32.RegistryView.Registry64, Microsoft.Win32.RegistryView.Registry32 })
+            {
+                try
+                {
+                    using (var bk = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, view))
+                    using (var pk = bk.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", true))
+                    {
+                        if (pk == null) continue;
+                        using (var s = pk.OpenSubKey(guid))
+                        {
+                            if (s == null) continue;
+                            string dn = s.GetValue("DisplayName") as string ?? "", dv = s.GetValue("DisplayVersion") as string ?? "", us = s.GetValue("UninstallString") as string ?? "";
+                            if (!dn.Equals(name, StringComparison.OrdinalIgnoreCase) || !dv.StartsWith(ver, StringComparison.OrdinalIgnoreCase) || !us.TrimStart().StartsWith("MsiExec", StringComparison.OrdinalIgnoreCase)) continue;
+                        }
+                        pk.DeleteSubKeyTree(guid, false); removed++;
+                    }
+                }
+                catch { }
+            }
+            return removed > 0 ? "OK|" + removed : "ERR|No matching stale entry found";
+        }
+
         /// <summary>APPUNINSTALL|winget id|version. Reply: OK|exitCode|tail.</summary>
         static string AppUninstall(string id, string ver)
         {

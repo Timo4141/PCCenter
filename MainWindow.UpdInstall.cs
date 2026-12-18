@@ -222,6 +222,7 @@ namespace PCCenter
                     bool ok = rc == 0 || rc == 0x8A15002B;
                     string note = ok ? "" : UpdateScan.FriendlyWinget(rc, tail);
                     rec.Items.Add(new InstItem { Key = UKey(a), Title = a.Title, Kind = "app", Ok = ok, Note = note });
+                    NoteResult(UKey(a), ok, ok ? "" : note + (UpdateScan.ManualHint(UKey(a)) != "" ? " " + UpdateScan.ManualHint(UKey(a)) : ""));
                     ProgDone(1, a.Title + (ok ? " updated" : " failed"));
                     ProgLog((ok ? "✓ " : "✗ ") + a.Title + (ok || note == "" ? "" : " (" + note + ")"), ok ? Green : Red);
                 }

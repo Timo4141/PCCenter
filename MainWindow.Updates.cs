@@ -125,13 +125,26 @@ namespace PCCenter
             if (hid > 0)
             {
                 var hb = new Button { Content = "Restore " + hid + " hidden to the list", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
-                hb.Click += (s, e) => { foreach (var i in r.Items) _upd.Hidden.Remove(UKey(i)); UpdateStore.SaveSettings(_upd); RenderUpdates(); };
+                hb.Click += (s, e) => { foreach (var i in r.Items) { _upd.Hidden.Remove(UKey(i)); _upd.Quiet.Remove(UKey(i)); } UpdateStore.SaveSettings(_upd); RenderUpdates(); };
                 UpdList.Children.Add(hb);
             }
             UpdateSelUi();
         }
         bool _updShowAll;
-        List<UpdItem> Vis { get { return _updRes == null ? new List<UpdItem>() : _updRes.Items.Where(i => !_upd.Hidden.Contains(UKey(i))).ToList(); } }
+        List<UpdItem> Vis { get { return _updRes == null ? new List<UpdItem>() : _updRes.Items.Where(i => !_upd.Hidden.Contains(UKey(i)) && !(_upd.Quiet.TryGetValue(UKey(i), out var q) && q > DateTime.Now)).ToList(); } }
+
+        /// <summary>Remembers how often PC Center failed on a row. After two failures the row is not offered again for 30 days (the "Restore hidden" button brings it back).</summary>
+        void NoteResult(string key, bool ok, string note)
+        {
+            if (ok) { _upd.FailCount.Remove(key); _upd.FailNote.Remove(key); _upd.Quiet.Remove(key); }
+            else
+            {
+                int n = (_upd.FailCount.TryGetValue(key, out var c) ? c : 0) + 1;
+                _upd.FailCount[key] = n; _upd.FailNote[key] = note ?? "";
+                if (n >= 2) _upd.Quiet[key] = DateTime.Now.AddDays(30);
+            }
+            UpdateStore.SaveSettings(_upd);
+        }
 
         UIElement UpdRow(UpdItem it)
         {
@@ -160,24 +173,41 @@ namespace PCCenter
             sp.Children.Add(new TextBlock { Text = it.Title + (it.Kind == "app" || it.Kind == "leftover" ? "" : it.Kb != "" && !it.Title.Contains(it.Kb) ? "  (" + it.Kb + ")" : ""), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             sp.Children.Add(new TextBlock { Text = kind + (it.Kind == "app" ? " · " + it.Current + " → " + it.Available : it.Kind == "leftover" ? " · " + it.Current + " (newer: " + it.Available + ")" : ""), Foreground = (Brush)FindResource("Dim"), FontSize = 11 });
             sp.Children.Add(new TextBlock { Text = it.Explain, Foreground = (Brush)FindResource("Dim"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            if (_upd.FailNote.TryGetValue(key, out var failNote) && it.Kind != "win" && it.Kind != "driver")
+                sp.Children.Add(new TextBlock
+                {
+                    Text = "PC Center could not finish this (" + (_upd.FailCount.TryGetValue(key, out var fc) ? fc : 1) + (fc == 1 ? " try" : " tries") + ")" + (failNote != "" ? ": " + failNote : "") +
+                           ". " + (fc >= 2 ? "It is hidden from this list for 30 days; 'Restore hidden' brings it back. " : "") + "Update it yourself, as described below.",
+                    Foreground = new SolidColorBrush(Color.FromRgb(0xE7, 0xB2, 0x4C)), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0)
+                });
             var acts = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            string hint = "";
             if (it.Kind == "app")
             {
                 string cmd = "winget upgrade --id " + it.Id;
-                var b = new Button { Content = "Copy update command", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0) };
+                var b = new Button { Content = "Copy update command", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Copies the winget command so you can run it yourself in a terminal if installing from here does not work." };
                 b.Click += (s, e) => { try { Clipboard.SetText(cmd); b.Content = "Copied ✓"; } catch { } };
                 acts.Children.Add(b);
+                hint = "'Copy update command' copies the winget command (" + cmd + "). Paste it in a terminal to update this app yourself, for example when installing from here fails.";
+                if (it.Store)
+                {
+                    var sb = new Button { Content = "Open Microsoft Store updates", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Opens the Store's Downloads page where you press 'Get updates'." };
+                    sb.Click += (s, e) => { try { Process.Start(new ProcessStartInfo("ms-windows-store://downloadsandupdates") { UseShellExecute = true }); } catch { } };
+                    acts.Children.Add(sb);
+                }
             }
             if (it.Kind == "leftover")
             {
-                var rm = new Button { Content = "Uninstall old version", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0), BorderBrush = new SolidColorBrush(Color.FromRgb(0x4C, 0xC3, 0x8A)) };
+                var rm = new Button { Content = "Uninstall old version", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 8, 0), BorderBrush = new SolidColorBrush(Color.FromRgb(0x4C, 0xC3, 0x8A)), ToolTip = "Removes only the old copy. The newer version stays installed." };
                 rm.Click += async (s, e) => await RemoveLeftover(it, rm);
                 acts.Children.Add(rm);
+                hint = "'Uninstall old version' removes only the old copy (" + it.Current + "). The newer version (" + it.Available + ") stays installed, so nothing you use is lost.";
             }
             var hide = new Button { Content = "Hide from list", Padding = new Thickness(10, 3, 10, 3), ToolTip = "The update will no longer be shown or included in installation. You can restore it with the button at the bottom of the list." };
             hide.Click += (s, e) => { _upd.Hidden.Add(key); UpdateStore.SaveSettings(_upd); RenderUpdates(); };
             acts.Children.Add(hide);
             sp.Children.Add(acts);
+            if (hint != "") sp.Children.Add(new TextBlock { Text = hint, Foreground = (Brush)FindResource("Dim"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
             g.Children.Add(sp);
             return new Border { BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Child = g };
         }

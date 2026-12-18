@@ -70,6 +70,7 @@ namespace PCCenter
             InitWidget();
             InitApi();
             InitConnectors();
+            InitBrief();
             ApplyPolicyLocks();
             RenderBig();
             _timer.Tick += async (s, e) => await Tick();

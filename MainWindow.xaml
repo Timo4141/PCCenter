@@ -959,6 +959,21 @@
         </Border>
         <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
             <StackPanel>
+                <TextBlock Text="Morning Brief" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                <CheckBox x:Name="BriefOnBox" Content="Show a daily brief of the items below" Foreground="{StaticResource Fg}"
+                          Checked="OnBriefChanged" Unchecked="OnBriefChanged"/>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <TextBlock Text="Every day at" VerticalAlignment="Center"/>
+                    <TextBox x:Name="BriefTimeBox" Width="64" Margin="8,0" Padding="4,2" LostFocus="OnBriefTime"/>
+                    <TextBlock Text="(24-hour time, only while PC Center is running)" Foreground="{StaticResource Dim}" VerticalAlignment="Center" FontSize="12"/>
+                </StackPanel>
+                <TextBlock Text="Items in your brief" Margin="0,12,0,4"/>
+                <StackPanel x:Name="BriefList"/>
+                <Button Content="Show Morning Brief now" Padding="14,6" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnBriefNow"/>
+            </StackPanel>
+        </Border>
+        <Border Background="{StaticResource Card}" CornerRadius="10" Margin="18,6,18,6" Padding="14">
+            <StackPanel>
                 <TextBlock Text="About" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
                 <Button Content="About PC Center" Padding="14,6" HorizontalAlignment="Left" Click="OnAbout"/>
             </StackPanel>

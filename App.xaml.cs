@@ -13,6 +13,9 @@ namespace PCCenter
         public static bool Preview;
         /// <summary>Shows a Windows balloon notification from the tray icon (null in preview, where there is no tray).</summary>
         public static Action<string, string> NotifyHook;
+        /// <summary>Balloon notification; clicking it runs the action.</summary>
+        public static Action<string, string, Action> NotifyClick;
+        Action _balloonAct;
         /// <summary>Updates the tray tooltip (null in preview).</summary>
         public static Action<string> TrayText;
         public static Action<int> TrayState;
@@ -116,6 +119,9 @@ namespace PCCenter
             try { amber = Badge(System.Drawing.Color.FromArgb(0xE7, 0xB2, 0x4C)); red = Badge(System.Drawing.Color.FromArgb(0xE5, 0x5B, 0x5B)); } catch { }
             TrayState = s => { try { _tray.Icon = s == 2 && red != null ? red : s == 1 && amber != null ? amber : icon; } catch { } };
             NotifyHook = (title, text) => _tray.ShowBalloonTip(6000, title, text, Forms.ToolTipIcon.Warning);
+            _tray.BalloonTipClicked += (s, a) => { var act = _balloonAct; _balloonAct = null; act?.Invoke(); };
+            NotifyClick = (title, text, act) => { _balloonAct = act; _tray.ShowBalloonTip(10000, title, text, Forms.ToolTipIcon.Info); };
+            menu.Items.Insert(1, new Forms.ToolStripMenuItem("Morning Brief", null, (s, a) => { ShowWindow(); _win.ShowBrief(null); }));
         }
 
         void ShowWindow()

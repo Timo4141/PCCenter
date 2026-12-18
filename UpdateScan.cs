@@ -53,6 +53,11 @@ namespace PCCenter
         public Dictionary<string, int> FailCount { get; set; } = new Dictionary<string, int>();
         public Dictionary<string, string> FailNote { get; set; } = new Dictionary<string, string>();
         public Dictionary<string, DateTime> Quiet { get; set; } = new Dictionary<string, DateTime>();
+        // Morning Brief: one daily summary of the tabs the user added
+        public bool BriefOn { get; set; } = true;
+        public string BriefTime { get; set; } = "07:30";
+        public List<string> BriefItems { get; set; } = new List<string>();
+        public DateTime BriefLastDay { get; set; } = DateTime.MinValue;
     }
 
     public class InstItem { public string Key { get; set; } = ""; public string Title { get; set; } = ""; public string Kind { get; set; } = ""; public string Kb { get; set; } = ""; public int Code { get; set; } public bool Ok { get; set; } public string Note { get; set; } = ""; }

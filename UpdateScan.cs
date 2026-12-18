@@ -309,6 +309,8 @@ namespace PCCenter
                 return "Git: open a terminal and run  git update-git-for-windows  (Git updates itself; close other Git windows and editors first). Windows blocks the installer while Git programs are running.";
             if (id.IndexOf("PlatformTools", StringComparison.OrdinalIgnoreCase) >= 0)
                 return "Android Platform-Tools: run  adb kill-server  first (adb keeps the files in use), then try again, or download the latest zip from developer.android.com/tools/releases/platform-tools and unzip it over the old folder.";
+            if (id.StartsWith("Microsoft.Edge", StringComparison.OrdinalIgnoreCase))
+                return "Microsoft Edge: winget cannot update it (installer type differs). Edge updates itself: open Edge, then Settings, About Microsoft Edge (edge://settings/help), and restart it when asked.";
             if (id.StartsWith("OpenAI.ChatGPT", StringComparison.OrdinalIgnoreCase))
                 return "ChatGPT: open the Microsoft Store, then Library, then 'Get updates' (winget cannot install this package without administrator rights).";
             if (id.StartsWith("Logitech.GHUB", StringComparison.OrdinalIgnoreCase))

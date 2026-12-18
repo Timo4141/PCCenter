@@ -174,6 +174,8 @@ namespace PCCenter
 
         /// <summary>Windows Installer state of a product code: -1 unknown (not installed), 5 installed, other values = broken/advertised.</summary>
         public static int MsiState(string guid) { try { return MsiQueryProductState(guid); } catch { return 5; } }
+        /// <summary>True when Windows Installer does not have the product installed: unknown (-1) or absent (2).</summary>
+        public static bool MsiAbsent(string guid) { int s = MsiState(guid); return s == -1 || s == 2; }
 
         /// <summary>MSIORPHAN|guid|name|version. Removes ONE HKLM Uninstall key (64 or 32 bit view) that is a stale leftover: the key name is a product GUID,
         /// the name and version match, the uninstaller is msiexec, and Windows Installer says the product is not installed. Reply: OK|removed or ERR|reason.</summary>
@@ -181,7 +183,7 @@ namespace PCCenter
         {
             if (!Regex.IsMatch(guid, @"^\{[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$")) return "ERR|Invalid product code";
             if (name.Length == 0 || ver.Length == 0) return "ERR|Missing name or version";
-            if (MsiState(guid) != -1) return "ERR|Windows Installer reports this product as installed";
+            if (!MsiAbsent(guid)) return "ERR|Windows Installer reports this product as installed";
             int removed = 0;
             foreach (var view in new[] { Microsoft.Win32.RegistryView.Registry64, Microsoft.Win32.RegistryView.Registry32 })
             {

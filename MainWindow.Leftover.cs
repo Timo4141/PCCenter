@@ -61,7 +61,7 @@ namespace PCCenter
                             {
                                 string dn = s?.GetValue("DisplayName") as string ?? "", dv = s?.GetValue("DisplayVersion") as string ?? "", us = s?.GetValue("UninstallString") as string ?? "";
                                 if (dn.Equals(name, StringComparison.OrdinalIgnoreCase) && dv.StartsWith(ver, StringComparison.OrdinalIgnoreCase) && us.TrimStart().StartsWith("MsiExec", StringComparison.OrdinalIgnoreCase)
-                                    && Elevation.MsiState(leaf) == -1)
+                                    && Elevation.MsiAbsent(leaf))
                                     res.Add((leaf, view == RegistryView.Registry64 ? 64 : 32));
                             }
                     }
